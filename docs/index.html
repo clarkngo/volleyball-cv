@@ -77,8 +77,8 @@ footer p{max-width:none}
 <header class="band top">
 <div class="in">
   <h1>Volleyball CV: progress and findings</h1>
-  <p class="lead">Our code now runs on real match video: any detection model finds the players, maps where they stand onto the court in metres, and checks volleyball rules. The first test taught us the most important thing so far: <b>where the camera stands decides which rules we can judge.</b></p>
-  <p class="meta">Updated 18 December 2026 · first real test on 8 seconds of one public match video · no GPU used</p>
+  <p class="lead">Our code now runs on real video: any detection model finds the players, maps where they stand onto the court in metres, finds where the ball touches the floor, and checks volleyball rules. Two lessons so far: <b>where the camera stands decides which rules we can judge</b>, and <b>an in/out call is only as good as knowing exactly where the court lines are.</b></p>
+  <p class="meta">Updated 18 December 2026 · tested on a league match (TU Graz) and on our own recreational footage · no GPU used</p>
   <div class="links">
     <a href="https://github.com/clarkngo/volleyball-cv">Code on GitHub</a>
     <a href="https://github.com/clarkngo/volleyball-cv#run-on-a-video">How to run it</a>
@@ -102,8 +102,8 @@ footer p{max-width:none}
     </div>
     <div class="stage hot">
       <h3>Check rules</h3>
-      <p>One file per rule, one owner per rule. Calls come with the evidence used.</p>
-      <span class="st part">First rule needs another camera</span>
+      <p>One file per rule, one owner per rule. Ball landings are found from the ball's path.</p>
+      <span class="st part">Landing found; in/out needs the court lines</span>
     </div>
   </div>
 </div>
@@ -114,13 +114,13 @@ footer p{max-width:none}
   <div class="fig"><b>21</b><p>frames per second on a laptop CPU, detection and tracking together (smallest YOLO model)</p></div>
   <div class="fig"><b>1.9 cm</b><p>of floor per pixel at the near end line: fine enough to judge</p></div>
   <div class="fig"><b>5.5 cm</b><p>of floor per pixel at the net, from the same camera: too coarse</p></div>
-  <div class="fig"><b>8</b><p>false centre-line faults in 8 seconds of normal play</p></div>
+  <div class="fig"><b>13% → 31%</b><p>of frames with the ball found, smallest vs. small YOLO model, on our footage</p></div>
 </div>
 </section>
 
 <section class="band" id="findings">
 <div class="in">
-  <h2>What the first real test found</h2>
+  <h2>Test 1: a league match from behind the end line</h2>
   <p class="sub">8 seconds (205 frames) of a men's Austrian Volley League match from the public TU Graz VB14 dataset: 1080p, 25 frames per second, one fixed camera behind an end line.</p>
 
   <div class="finding">
@@ -184,6 +184,81 @@ footer p{max-width:none}
 </div>
 </section>
 
+
+<section class="band" id="rec-gym">
+<div class="in">
+  <h2>Test 2: our own recreational footage, and a first in/out call</h2>
+  <p class="sub">Clark's highlights video of 21 October 2026 (also public on YouTube): about a minute of recreational play filmed on a phone from 5 spots near the court's corners, split into 11 rallies. The first 8 seconds are in the repo as a <a href="https://github.com/clarkngo/volleyball-cv/tree/main/videos">sample clip</a> anyone can run.</p>
+
+  <div class="finding">
+    <div>
+      <div class="n">Finding 5 · works</div>
+      <h3>Phone footage from a busy gym is fine for finding players</h3>
+      <p>Across all 11 rallies the smallest YOLO model boxed a median of 9 people per frame, including the far team behind the net, at 19–24 frames per second on a laptop.</p>
+      <p>Tracking is weaker than on the league match: ids break often in a crowded picture (35 ids for about 10 people in one 11-second rally).</p>
+    </div>
+    <figure>
+      <img src="img/rec-bounce.jpg" width="1200" height="600" alt="Six close-up frames of the far court: the spiked ball drops in front of a diving defender, touches the floor, and bounces up into his arms.">
+      <figcaption>Rally 1, frames 70–78: the ball comes down in front of the diving defender, touches the floor at frame 75, and bounces into his arms.</figcaption>
+    </figure>
+  </div>
+
+  <div class="finding">
+    <div>
+      <div class="n">Finding 6 · the ball needs a bigger model</div>
+      <h3>The smallest model misses the ball; one size up finds it twice as often</h3>
+      <div class="tablewrap">
+      <table>
+        <thead><tr><th>Model (same 8 s clip)</th><th>Speed</th><th>Ball found</th></tr></thead>
+        <tbody>
+          <tr><td>YOLO11 nano</td><td>26 frames/s</td><td>13% of frames</td></tr>
+          <tr><td>YOLO11 small</td><td>13 frames/s</td><td>31%</td></tr>
+          <tr><td>YOLO11 medium</td><td>7 frames/s</td><td>31%</td></tr>
+          <tr><td>YOLO11 medium, full 1080p input, low threshold</td><td>much slower (not timed)</td><td>a candidate in 96% of frames</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p>The medium size adds nothing over small at normal settings. Feeding the full-resolution picture finds the ball in almost every frame, but slowly, and with false candidates such as spare balls in bags. That's why a dedicated ball tracker (TrackNet) is still on the list.</p>
+    </div>
+    <figure>
+      <img src="img/rec-path.jpg" width="1200" height="750" alt="The ball's path drawn in yellow: falling steeply to the floor in front of a diving defender, then rising. A red circle marks the touch point.">
+      <figcaption>The ball's path in rally 1 (yellow), found automatically. Red: the touch point where the falling and rising lines meet.</figcaption>
+    </figure>
+  </div>
+
+  <div class="finding">
+    <div>
+      <div class="n">Finding 7 · works</div>
+      <h3>The code finds where the ball lands, from its motion</h3>
+      <p>Following Jeff's tennis "Cyclops" idea, the new landing finder joins the ball detections into a path, ignores balls that sit still, and looks for where the ball stops going down and starts going up. The touch point is where a line through the falling points meets a line through the rising points, so it works even if the exact contact frame is blurred or missing.</p>
+      <p>On the clip, with no hints, it found the rally 1 landing at <b>frame 75 (2.50 s)</b>, matching what we see. It also reported two "bounces" that were the ball among bags by the wall, which a court file would filter out.</p>
+    </div>
+    <figure>
+      <img src="img/rec-line-zoom.jpg" width="1200" height="385" alt="Zoomed floor at the moment of touch: the ball sits on a thin dark line about a metre in front of the far wall, with a thicker black line slightly nearer the camera.">
+      <figcaption>The touch, zoomed: the ball is on a thin dark line in front of the far wall. A thicker black line runs slightly nearer the camera.</figcaption>
+    </figure>
+  </div>
+
+  <div class="finding">
+    <div>
+      <div class="n">Finding 8 · the honest answer</div>
+      <h3>In or out? It depends on which line is the court's</h3>
+      <p>This gym floor carries lines for several sports, close together. The ball touches down <b>on the thin dark line</b> about a metre in front of the far wall, the same line the defender's back foot is on.</p>
+      <ul class="gap">
+        <li>If that thin line is the volleyball end line: <b>in</b> (a ball on the line is in).</li>
+        <li>If the end line is the thicker black line about 15 pixels nearer the camera: <b>out</b>.</li>
+      </ul>
+      <p>So the vision part worked, and the call is blocked only by not knowing the court. For close calls, an in/out system needs the exact court lines: a court file made from the right lines, or marker tape at the corners when filming.</p>
+      <p><b>Rally 2 is not an in/out call at all:</b> the spike hits the far defender's arm and flies into the bags. A ball touched by the defending team is their fault wherever it lands, so we also need to detect touches.</p>
+    </div>
+    <figure>
+      <img src="img/rec-deflection.jpg" width="1200" height="472" alt="Six close-up frames: a spiked ball hits the far defender in a blue tank top and flies sideways toward bags and chairs by the wall.">
+      <figcaption>Rally 2, frames 222–237: the spike comes off the far defender and into the bags. Not an in/out call.</figcaption>
+    </figure>
+  </div>
+</div>
+</section>
+
 <section class="band" id="rules">
 <div class="in">
   <h2>What it means for each rule</h2>
@@ -194,7 +269,8 @@ footer p{max-width:none}
     <tbody>
       <tr><td><b>Centre-line foot fault</b></td><td>Players + court</td><td>Side, level with the net</td><td><span class="st part">Code done; needs side footage</span></td></tr>
       <tr><td><b>Server foot fault</b></td><td>Players + court + serve moment</td><td>Behind the end line (what we have)</td><td><span class="st todo">Not started: good next rule</span></td></tr>
-      <tr><td><b>Ball in or out</b></td><td>Ball tracker + landing moment + court</td><td>Behind the end line for end-line calls; side for sideline calls</td><td><span class="st part">Stub; needs a ball tracker</span></td></tr>
+      <tr><td><b>Ball in or out</b></td><td>Ball path + landing finder + exact court lines</td><td>Behind the end line for end-line calls; side for sideline calls</td><td><span class="st part">Landing finder works; needs the court lines</span></td></tr>
+      <tr><td><b>Touched by the defence</b></td><td>Ball path + player boxes (a sudden change of direction next to a player)</td><td>Any</td><td><span class="st todo">New: found in rally 2</span></td></tr>
       <tr><td><b>Rally end</b></td><td>Ball on the floor, or labelled events</td><td>Any</td><td><span class="st todo">Not started</span></td></tr>
       <tr><td><b>Touches per side</b> (max 3)</td><td>Ball–player contact + net crossing</td><td>Side</td><td><span class="st todo">Not started</span></td></tr>
     </tbody>
@@ -208,16 +284,20 @@ footer p{max-width:none}
   <div>
     <h2>Next steps</h2>
     <ul class="gap">
-      <li><b>Run on our own footage</b>, especially any side-camera video at the net, to test the centre-line rule properly.</li>
+      <li><b>Mark the court when filming</b>, or confirm which lines are the volleyball court in our gym, so the court file and the in/out call can be finished.</li>
+      <li><b>Side-camera footage at the net</b>, to test the centre-line rule properly.</li>
       <li><b>Server foot fault</b> as the next rule: it happens near the camera, where 1 pixel is about 2 cm.</li>
       <li><b>Team by shirt colour</b>, so players' sides don't depend on the tracker.</li>
-      <li><b>A ball tracker</b> (TrackNet) plugged in as one more model, for in/out.</li>
+      <li><b>A ball tracker</b> (TrackNet) plugged in as one more model: faster and cleaner than full-resolution YOLO.</li>
+      <li><b>Touch detection</b>: a ball that changes direction next to a player.</li>
       <li><b>Label a short "golden" clip</b> by hand, so every rule and model gets a real accuracy score.</li>
     </ul>
   </div>
   <div>
     <h2>Progress log</h2>
     <ol class="log" reversed>
+      <li><time datetime="2026-12-18">18 Dec 2026</time><h3>Landing finder and a first in/out attempt</h3><p>Finds where the ball touches the floor from its path. On our clip: landing found; the call depends on the court lines.</p></li>
+      <li><time datetime="2026-12-18">18 Dec 2026</time><h3>Our own footage</h3><p>Ran on 11 rallies of recreational play; compared YOLO sizes; added an 8-second sample clip to the repo.</p></li>
       <li><time datetime="2026-12-18">18 Dec 2026</time><h3>First test on real video</h3><p>8 s of TU Graz VB14. Findings above. Rule now ignores crossings over 1 m.</p></li>
       <li><time datetime="2026-12-18">18 Dec 2026</time><h3>Video input</h3><p>Run any model and tracker on a video, a court tool that needs only 4 points, and an off-court filter.</p></li>
       <li><time datetime="2026-12-18">18 Dec 2026</time><h3>Swap and compare models</h3><p>Name any model as <code>family:variant</code> and compare speed and accuracy on the same clip.</p></li>
@@ -230,7 +310,8 @@ footer p{max-width:none}
 <footer class="band">
 <div class="in">
   <p><b>To follow along:</b> on the <a href="https://github.com/clarkngo/volleyball-cv">GitHub repo</a>, click Watch, then All Activity, to get a notice for each change. This page is updated when findings change.</p>
-  <p><b>Video credit:</b> frames are from <code>graz-arbesbach_2.avi</code> in the <a href="https://www.tugraz.at/institute/icg/research/team-bischof/learning-recognition-surveillance/downloads/vb14">Volleyball Activity Dataset 2014 (VB14)</a>, Institute of Computer Graphics and Vision, TU Graz, shown here for research. G. Waltner, T. Mauthner and H. Bischof, “Indoor Activity Detection and Recognition for Automated Sport Games Analysis”, AAPR/OAGM 2014; and “Improved Sport Activity Recognition using Spatio-temporal Context”, DVS/GSSS 2014.</p>
+  <p><b>Test 2 footage:</b> Clark's own recreational volleyball video, also public on YouTube.</p>
+  <p><b>Test 1 video credit:</b> frames are from <code>graz-arbesbach_2.avi</code> in the <a href="https://www.tugraz.at/institute/icg/research/team-bischof/learning-recognition-surveillance/downloads/vb14">Volleyball Activity Dataset 2014 (VB14)</a>, Institute of Computer Graphics and Vision, TU Graz, shown here for research. G. Waltner, T. Mauthner and H. Bischof, “Indoor Activity Detection and Recognition for Automated Sport Games Analysis”, AAPR/OAGM 2014; and “Improved Sport Activity Recognition using Spatio-temporal Context”, DVS/GSSS 2014.</p>
   <p>Code under the MIT licence. Detection by Ultralytics YOLO11n (AGPL-3.0, an optional install); tracking by Roboflow trackers (Apache 2.0).</p>
 </div>
 </footer>
