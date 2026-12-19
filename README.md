@@ -38,11 +38,25 @@ PYTHONPATH=src python3 -m vbcv --labels examples/labels_example.csv --court exam
 
 The example is **synthetic**: player 1 steps past the centre line (a fault at frame 9) and the ball lands 5 cm inside the far end line (in, at frame 12).
 
-To install the package with extras in a virtual environment:
+### On a real clip
+
+The repo includes an 8-second sample clip of recreational play (see [`videos/`](videos/README.md)). In a virtual environment:
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate && pip install -e ".[dev,supervision]"
+python3 -m venv .venv && source .venv/bin/activate && pip install -e ".[dev,video,ultralytics]"
 ```
+
+```bash
+vbcv-run --video videos/rec-gym-corner-cam-2026-10-21-8s.mp4 --draw outputs/annotated.mp4 --tracks-out outputs/tracks.csv
+```
+
+Then open `outputs/annotated.mp4`. The first run downloads the YOLO11 nano model (about 5 MB). Try `--model ultralytics:yolo11s.pt` to see a bigger model. On this clip it found the ball in 31% of frames instead of 13%, at half the speed:
+
+| Model | Speed (laptop CPU) | Ball found | People per frame |
+|---|---|---|---|
+| `yolo11n.pt` | 26 frames/s | 13% of frames | 9 |
+| `yolo11s.pt` | 13 frames/s | 31% | 10 |
+| `yolo11m.pt` | 7 frames/s | 31% | 10 |
 
 ## Run on a video
 

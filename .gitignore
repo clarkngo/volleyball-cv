@@ -4,6 +4,8 @@
 *.avi
 *.mkv
 *.webm
+# ...except the small sample clip teammates use to try the pipeline
+!videos/rec-gym-corner-cam-2026-10-21-8s.mp4
 frames/
 *.pt
 *.pth
