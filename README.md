@@ -96,6 +96,20 @@ We ran the pipeline on 8 s (205 frames) of `graz-arbesbach_2.avi` from the [Voll
 - **Detection and tracking:** YOLO11n found every player; the court margin dropped the benches, fans and the referee on his stand. 21 frames/s on a laptop CPU, no GPU.
 - **Centre-line rule: not usable from this camera.** At the net, 1 pixel covers 5.5 cm of floor along the court (1.9 cm at the near end line). The rule's threshold is under 3 px, while box bottoms wobble by 5–10 px, so it made 8 false calls in 8 s of normal play, all 0.2–0.6 m past the line. A further 3 calls (1.4–4.7 m past) were ids swapped between players on opposite sides of the net; those are now ignored. This rule needs a side camera level with the net.
 
+### Where the ball lands
+
+[`src/vbcv/landing.py`](src/vbcv/landing.py) finds bounces from per-frame ball detections. It joins them into a path, ignores balls that sit still, and takes the touch point where a line through the falling points meets a line through the rising ones (the tennis "Cyclops" idea).
+
+```python
+from vbcv.landing import BallPoint, bounces
+
+points = [BallPoint(frame, x_center, box_bottom, score) for ...]   # e.g. from tracks.csv
+for b in bounces(points):
+    print(b.frame, b.touch_px)          # map with court.to_court(b.touch_px)
+```
+
+On the sample clip it finds the rally 1 landing at frame 75 (2.50 s). The ball is small, so detect it with a bigger model at full resolution, for example `YOLO("yolo11m.pt")(frame, imgsz=1920, conf=0.05, classes=[32])`. Results and pictures are on the [progress page](https://clarkngo.github.io/volleyball-cv/#rec-gym).
+
 ## Swap and compare models
 
 Every model is named `family:variant`. That covers both kinds of comparison: **different brands** and **sizes within one family**.
@@ -135,7 +149,7 @@ Ordered from easiest to hardest. Rules 1 and 2 don't need the ball, so they can 
 |---|---|---|---|---|
 | 1 | Centre-line foot fault (11.2.2.1) | Players + court + **side camera at the net** | **Example done**: [`center_line.py`](src/vbcv/rules/center_line.py); too noisy from an end-line camera | |
 | 2 | Server foot fault (12.4.3) | Players + court + serve moment | Not started | |
-| 3 | Ball in / out on landing (8.3, 8.4) | Ball + landing frame + court | **Stub**: trusts a labeled landing frame ([`ball_in_out.py`](src/vbcv/rules/ball_in_out.py)) | |
+| 3 | Ball in / out on landing (8.3, 8.4) | Ball + landing frame + court | **Landing finder works** ([`landing.py`](src/vbcv/landing.py)); the rule ([`ball_in_out.py`](src/vbcv/rules/ball_in_out.py)) still needs it wired in and a court file | |
 | 4 | Rally end / dead ball | Ball on floor, or VNL-STES "score" events | Not started | |
 | 5 | Team touches (max 3, rule 9.1) | Ball–player contact + net crossing | Not started | |
 | later | Positional fault, back-row attack, antenna | Player names, height | Needs jersey recognition or more cameras | |
