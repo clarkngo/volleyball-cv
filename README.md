@@ -108,7 +108,7 @@ for b in bounces(points):
     print(b.frame, b.touch_px)          # map with court.to_court(b.touch_px)
 ```
 
-On the sample clip it finds the rally 1 landing at frame 75 (2.50 s). The ball is small, so detect it with a bigger model at full resolution, for example `YOLO("yolo11m.pt")(frame, imgsz=1920, conf=0.05, classes=[32])`. Results and pictures are on the [progress page](https://clarkngo.github.io/volleyball-cv/#rec-gym).
+On the sample clip it finds the rally 1 landing at frame 75 (2.50 s). With the clip's court file, [`examples/rec_gym_corner_court.json`](examples/rec_gym_corner_court.json) (first shot only, 0–4.7 s), that touch maps to about 2–4 m inside the far end line: in. The court file's `source` note explains how it was built from the antennas and the net post when the floor's own lines can't be trusted. The ball is small, so detect it with a bigger model at full resolution, for example `YOLO("yolo11m.pt")(frame, imgsz=1920, conf=0.05, classes=[32])`. Results and pictures are on the [progress page](https://clarkngo.github.io/volleyball-cv/#rec-gym).
 
 ## Swap and compare models
 
