@@ -7,6 +7,12 @@
     vbcv-run --video match.mp4 --court court.json --model ultralytics:yolo11n.pt \\
              --start 30 --seconds 10 --out outputs/calls.csv \\
              --tracks-out outputs/tracks.csv --draw outputs/annotated.mp4
+
+    # add a bigger model at full resolution just for the ball, for in/out calls
+    vbcv-run --video match.mp4 --court court.json --ball-model ultralytics:yolo11m.pt --ball-imgsz 1920
+
+A video run has three steps: detect and track every frame; find where the ball lands
+(vbcv.landing, over the whole clip); run the rules on the result.
 """
 
 from __future__ import annotations
@@ -144,13 +150,25 @@ def merge(a: Any, b: Any) -> Any:
     return sv.Detections.merge([a, b])
 
 
-def detect_and_track(detector: Detector, tracker: Any, image: np.ndarray) -> Any:
+def detect_and_track(detector: Detector, tracker: Any, image: np.ndarray,
+                     ball_detector: Detector | None = None) -> Any:
     """Run the detector, keep people and balls, and give people track ids.
 
     Only people go through the tracker: a ball is small and fast, and needs its own
     tracker (e.g. TrackNet) rather than one made for walking people.
+
+    ``ball_detector``: a second model used only for the ball (e.g. a bigger YOLO at full
+    resolution); the main model's balls are then ignored.
     """
-    dets = select(detector(image), PLAYER_CLASSES | BALL_CLASSES)
+    if ball_detector is None:
+        dets = select(detector(image), PLAYER_CLASSES | BALL_CLASSES)
+    else:
+        people, balls = select(detector(image), PLAYER_CLASSES), select(ball_detector(image), BALL_CLASSES)
+        if isinstance(people, Dets):
+            people = to_supervision(people)
+        if isinstance(balls, Dets):
+            balls = to_supervision(balls)
+        dets = merge(people, balls)
     if tracker is None:
         return dets
     if isinstance(dets, Dets):  # trackers need real sv.Detections
@@ -161,11 +179,12 @@ def detect_and_track(detector: Detector, tracker: Any, image: np.ndarray) -> Any
 
 def frames_from_video(path: str | Path, detector: Detector, court: Court | None, tracker: Any = None,
                       start_s: float = 0.0, seconds: float | None = None, every: int = 1,
-                      court_margin_m: float | None = DEFAULT_COURT_MARGIN_M
+                      court_margin_m: float | None = DEFAULT_COURT_MARGIN_M,
+                      ball_detector: Detector | None = None,
                       ) -> Iterator[tuple[np.ndarray, FrameState]]:
     """Yield (image, frame state) for each processed frame of a video."""
     for frame, t, image in iter_video(path, start_s, seconds, every):
-        dets = detect_and_track(detector, tracker, image)
+        dets = detect_and_track(detector, tracker, image, ball_detector)
         yield image, build_state(frame, t, dets, court, court_margin_m=court_margin_m)
 
 
@@ -212,7 +231,8 @@ class TrackWriter:
         if state.ball is not None:
             bx, by = state.ball.center_px
             self._w.writerow({"frame": state.frame, "time_s": t, "class": "ball", "x1": round(bx, 1),
-                              "y1": round(by, 1), "score": round(state.ball.score, 3)})
+                              "y1": round(by, 1), "score": round(state.ball.score, 3),
+                              "on_floor": 1 if state.ball.on_floor else ""})
 
     def close(self) -> None:
         self._f.close()
@@ -247,36 +267,50 @@ class VideoDrawer:
 
 
 def run_video(args: argparse.Namespace, rules: list[Rule], court: Court | None) -> list[Call]:
+    """Three steps: detect and track every frame, find ball landings over the whole clip,
+    then run the rules (and draw, re-reading the video, if asked)."""
+    from vbcv.landing import mark_landings
     from vbcv.models import load_detector
 
     fps = video_fps(args.video) / args.every
     detector = load_detector(args.model, conf=args.conf)
+    ball_detector = (load_detector(args.ball_model, conf=args.ball_conf, imgsz=args.ball_imgsz)
+                     if args.ball_model else None)
     tracker = make_tracker(args.tracker, fps, activation=args.conf)
-    tracks = TrackWriter(args.tracks_out) if args.tracks_out else None
-    drawer = VideoDrawer(args.draw, fps, court) if args.draw else None
     margin = None if args.court_margin < 0 else args.court_margin
 
+    # 1. detect and track
+    t0 = time.perf_counter()
+    states = [s for _, s in frames_from_video(args.video, detector, court, tracker, args.start,
+                                              args.seconds, args.every, margin, ball_detector)]
+    dt = time.perf_counter() - t0
+    print(f"{len(states)} frames in {dt:.1f}s ({len(states) / dt if dt else 0:.1f} frames/s)", file=sys.stderr)
+
+    # 2. ball landings (needs the whole clip: a bounce shows only once the ball goes back up)
+    if not args.no_landings:
+        states, found = mark_landings(states, court, every=args.every)
+        print(f"{len(found)} ball landings found", file=sys.stderr)
+
+    # 3. rules
     for r in rules:
         r.reset()
-    calls: list[Call] = []
-    n, t0 = 0, time.perf_counter()
-    try:
-        for image, state in frames_from_video(args.video, detector, court, tracker, args.start,
-                                              args.seconds, args.every, margin):
-            new = [c for r in rules for c in r.update(state)]
-            calls += new
-            if tracks:
-                tracks.write(state)
-            if drawer:
-                drawer.write(image, state, new)
-            n += 1
-    finally:
-        if tracks:
-            tracks.close()
-        if drawer:
+    per_frame = [[c for r in rules for c in r.update(s)] for s in states]
+    calls = [c for new in per_frame for c in new]
+
+    if args.tracks_out:
+        tracks = TrackWriter(args.tracks_out)
+        for s in states:
+            tracks.write(s)
+        tracks.close()
+    if args.draw:
+        drawer = VideoDrawer(args.draw, fps, court)
+        by_frame = {s.frame: (s, new) for s, new in zip(states, per_frame)}
+        try:
+            for frame, _, image in iter_video(args.video, args.start, args.seconds, args.every):
+                if frame in by_frame:
+                    drawer.write(image, *by_frame[frame])
+        finally:
             drawer.close()
-    dt = time.perf_counter() - t0
-    print(f"{n} frames in {dt:.1f}s ({n / dt if dt else 0:.1f} frames/s)", file=sys.stderr)
     return sorted(calls, key=lambda c: (c.frame, c.rule))
 
 
@@ -298,6 +332,11 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--every", type=int, default=1, help="use every Nth frame")
     v.add_argument("--court-margin", type=float, default=DEFAULT_COURT_MARGIN_M,
                    help="drop people more than this many metres outside the court lines (negative = keep all)")
+    v.add_argument("--ball-model", help="a second model used only for the ball, e.g. ultralytics:yolo11m.pt")
+    v.add_argument("--ball-conf", type=float, default=0.05, help="confidence threshold for --ball-model")
+    v.add_argument("--ball-imgsz", type=int, help="input size for --ball-model, e.g. 1920 for 1080p (YOLO only)")
+    v.add_argument("--no-landings", action="store_true",
+                   help="don't look for ball landings (ball_in_out then has nothing to judge)")
     v.add_argument("--tracks-out", help="write kept players and ball per frame, in the labels CSV format")
     v.add_argument("--draw", help="write an annotated video (.mp4)")
     args = ap.parse_args(argv)

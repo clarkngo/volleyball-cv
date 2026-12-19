@@ -68,7 +68,22 @@ ul.gap{padding-left:20px;margin:0}ul.gap li{margin:7px 0}
 footer{color:var(--mute);font-size:14px}
 footer p{max-width:none}
 :focus-visible{outline:3px solid var(--orange);outline-offset:2px}
-@media(max-width:900px){.pipe,.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.finding{grid-template-columns:minmax(0,1fr)}}
+.rp{padding:22px 0;border-top:1px solid var(--rule)}
+.rp:first-of-type{border-top:0;padding-top:0}
+.rp .n{font:700 15px Outfit,sans-serif;color:var(--orange);letter-spacing:.04em;text-transform:uppercase;margin-bottom:6px}
+.flow{list-style:none;padding:0;margin:14px 0 12px;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:24px;counter-reset:f}
+.flow li{position:relative;background:var(--soft);border:1px solid var(--rule);border-radius:10px;padding:12px 12px 10px;counter-increment:f;display:flex;flex-direction:column;gap:6px}
+.flow li::after{content:"\2192";position:absolute;right:-20px;top:50%;transform:translateY(-50%);color:var(--orange);font:700 20px Inter,sans-serif}
+.flow li:last-child::after{content:none}
+.flow b{font:700 16px/1.2 Outfit,sans-serif}
+.flow b::before{content:counter(f) ". ";color:var(--orange)}
+.flow p{font-size:14px;margin:0;color:var(--mute)}
+.flow code{font-size:12.5px;align-self:flex-start}
+.flow .st{align-self:flex-start;margin-top:auto}
+.flow li.rule{border:2px solid var(--orange)}
+.res{font-size:15px;margin:0}
+@media(max-width:900px){.pipe,.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.finding{grid-template-columns:minmax(0,1fr)}
+.flow{grid-auto-flow:row;grid-auto-columns:auto;gap:22px}.flow li::after{content:"\2193";right:auto;left:50%;top:auto;bottom:-23px;transform:translateX(-50%)}}
 @media(max-width:560px){.pipe,.figs,.two{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(0,1fr) 4.5em}.bar i{grid-column:1/-1;grid-row:2}}
 </style>
 </head>
@@ -102,8 +117,8 @@ footer p{max-width:none}
     </div>
     <div class="stage hot">
       <h3>Check rules</h3>
-      <p>One file per rule, one owner per rule. Ball landings are found from the ball's path.</p>
-      <span class="st part">First in/out call, measured with a court file</span>
+      <p>One file per rule, one owner per rule. Two rules now run end to end from video: <a href="#pipelines">see each rule's steps</a>.</p>
+      <span class="st part">In/out works on our clip; centre line needs a net camera</span>
     </div>
   </div>
 </div>
@@ -115,6 +130,41 @@ footer p{max-width:none}
   <div class="fig"><b>1.9 cm</b><p>of floor per pixel at the near end line: fine enough to judge</p></div>
   <div class="fig"><b>5.5 cm</b><p>of floor per pixel at the net, from the same camera: too coarse</p></div>
   <div class="fig"><b>13% → 31%</b><p>of frames with the ball found, smallest vs. small YOLO model, on our footage</p></div>
+</div>
+</section>
+
+<section class="band" id="pipelines">
+<div class="in">
+  <h2>How each rule is processed</h2>
+  <p class="sub">Every rule we have tested, step by step from video to call, with how each step did. Each step is one swappable piece of code.</p>
+
+  <div class="rp">
+    <div class="n">Rule · ball in or out (FIVB 8.3, 8.4)</div>
+    <h3>Where did the ball land, and is that inside the lines?</h3>
+    <ol class="flow">
+      <li><b>Video</b><p>Every frame of the clip.</p><code>runner.py</code><span class="st ok">Works</span></li>
+      <li><b>Detect the ball</b><p>A second model used only for the ball: YOLO11 medium on the full 1920 px picture, low threshold.</p><code>--ball-model</code><span class="st part">A candidate in 96% of frames; 0.8 frames/s</span></li>
+      <li><b>Join into a path</b><p>Keep the candidate nearest the last position; ignore balls that sit still (spares in bags).</p><code>landing.py</code><span class="st ok">Works</span></li>
+      <li><b>Find the bounce</b><p>Where the line of the falling ball meets the line of the rising ball (the tennis "Cyclops" idea).</p><code>landing.py</code><span class="st ok">Found frame 75</span></li>
+      <li><b>Touch point to metres</b><p>The court file turns the touch pixel into court metres.</p><code>court.py</code><span class="st part">About 14 cm per pixel far away</span></li>
+      <li class="rule"><b>Call</b><p>Inside the lines (a ball on the line is in) gives in; otherwise out. Reports the distance to the nearest line.</p><code>rules/ball_in_out.py</code><span class="st ok">Works</span></li>
+    </ol>
+    <p class="res"><b>Tested on our clip, rally 1:</b> one command found the landing at frame 75 and called it <b>in</b>, 3.5 m inside the far end line, matching the video. Weak spot: the full-resolution ball model is slow on a laptop, so a dedicated ball tracker (TrackNet) is next.</p>
+  </div>
+
+  <div class="rp">
+    <div class="n">Rule · centre line (FIVB 11.2)</div>
+    <h3>Did a player's foot cross fully past the centre line?</h3>
+    <ol class="flow">
+      <li><b>Video</b><p>Every frame of the clip.</p><code>runner.py</code><span class="st ok">Works</span></li>
+      <li><b>Detect people</b><p>Any model by name; the smallest YOLO by default.</p><code>models.py</code><span class="st ok">9–10 people per frame</span></li>
+      <li><b>Track people</b><p>Each player keeps one id across frames (ByteTrack).</p><code>runner.py</code><span class="st part">Ids break in crowds</span></li>
+      <li><b>Feet to metres</b><p>Bottom-centre of each box, mapped with the court file. People more than 1 m off court are dropped.</p><code>build.py</code><span class="st ok">Works</span></li>
+      <li><b>Which side?</b><p>A player's side is set from their first 5 frames.</p><code>rules/center_line.py</code><span class="st part">Wrong after id swaps</span></li>
+      <li class="rule"><b>Call</b><p>Fault if a foot is more than 15.5 cm past the line for 2+ frames. Jumps over 1 m are treated as id swaps.</p><code>rules/center_line.py</code><span class="st no">False faults</span></li>
+    </ol>
+    <p class="res"><b>Tested on the league match and our clip:</b> 8 false faults in 8 s on the league match and 7 in 4.6 s on our clip. From behind the end line or from a corner, feet at the net are hidden or too coarse (5.5 cm per pixel at best). This rule needs a camera at the side of the net.</p>
+  </div>
 </div>
 </section>
 
@@ -283,7 +333,7 @@ footer p{max-width:none}
     <tbody>
       <tr><td><b>Centre-line foot fault</b></td><td>Players + court</td><td>Side, level with the net</td><td><span class="st part">Code done; needs side footage</span></td></tr>
       <tr><td><b>Server foot fault</b></td><td>Players + court + serve moment</td><td>Behind the end line (what we have)</td><td><span class="st todo">Not started: good next rule</span></td></tr>
-      <tr><td><b>Ball in or out</b></td><td>Ball path + landing finder + exact court lines</td><td>Behind the end line for end-line calls; side for sideline calls</td><td><span class="st part">Works on our clip; wiring it into the runner is next</span></td></tr>
+      <tr><td><b>Ball in or out</b></td><td>Ball path + landing finder + exact court lines</td><td>Behind the end line for end-line calls; side for sideline calls</td><td><span class="st part">Runs end to end on our clip; slow ball model</span></td></tr>
       <tr><td><b>Touched by the defence</b></td><td>Ball path + player boxes (a sudden change of direction next to a player)</td><td>Any</td><td><span class="st todo">New: found in rally 2</span></td></tr>
       <tr><td><b>Rally end</b></td><td>Ball on the floor, or labelled events</td><td>Any</td><td><span class="st todo">Not started</span></td></tr>
       <tr><td><b>Touches per side</b> (max 3)</td><td>Ball–player contact + net crossing</td><td>Side</td><td><span class="st todo">Not started</span></td></tr>
@@ -298,12 +348,11 @@ footer p{max-width:none}
   <div>
     <h2>Next steps</h2>
     <ul class="gap">
-      <li><b>Wire the landing finder into the runner</b>, so a video run gives in/out calls without extra steps.</li>
       <li><b>Mark the court corners with tape when filming</b> in multi-sport gyms: it makes court files quick and exact.</li>
       <li><b>Side-camera footage at the net</b>, to test the centre-line rule properly.</li>
       <li><b>Server foot fault</b> as the next rule: it happens near the camera, where 1 pixel is about 2 cm.</li>
       <li><b>Team by shirt colour</b>, so players' sides don't depend on the tracker.</li>
-      <li><b>A ball tracker</b> (TrackNet) plugged in as one more model: faster and cleaner than full-resolution YOLO.</li>
+      <li><b>A ball tracker</b> (TrackNet) plugged in as one more model: the full-resolution YOLO ball model runs at under 1 frame per second on a laptop.</li>
       <li><b>Touch detection</b>: a ball that changes direction next to a player.</li>
       <li><b>Label a short "golden" clip</b> by hand, so every rule and model gets a real accuracy score.</li>
     </ul>
@@ -311,6 +360,7 @@ footer p{max-width:none}
   <div>
     <h2>Progress log</h2>
     <ol class="log" reversed>
+      <li><time datetime="2026-12-18">18 Dec 2026</time><h3>In/out runs end to end from video</h3><p>One command detects, finds the landing, and makes the call: rally 1 in, 3.5 m inside. Added a step-by-step pipeline for each tested rule.</p></li>
       <li><time datetime="2026-12-18">18 Dec 2026</time><h3>Court file for our gym; first in/out call</h3><p>Built from the antennas and the net post. Rally 1 lands about 2–4 m inside the far end line: in. Corrected our earlier "on the line" reading.</p></li>
       <li><time datetime="2026-12-18">18 Dec 2026</time><h3>Our own footage</h3><p>Ran on 11 rallies of recreational play; compared YOLO sizes; added an 8-second sample clip to the repo.</p></li>
       <li><time datetime="2026-12-18">18 Dec 2026</time><h3>First test on real video</h3><p>8 s of TU Graz VB14. Findings above. Rule now ignores crossings over 1 m.</p></li>

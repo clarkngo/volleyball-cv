@@ -41,6 +41,7 @@ def build_state(
     on_floor_col = data.get("on_floor")
 
     players: list[Player] = []
+    candidates: list[tuple[float, float, float]] = []
     best_ball: tuple[float, Ball] | None = None
     for i, label in enumerate(labels):
         x1, y1, x2, y2 = (float(v) for v in dets.xyxy[i])
@@ -55,6 +56,7 @@ def build_state(
                                   feet_m=feet_m, score=score))
         elif label in ball_classes:
             center = ((x1 + x2) / 2, (y1 + y2) / 2)
+            candidates.append((center[0], y2, score))
             on_floor = None if on_floor_col is None else on_floor_col[i]
             ball = Ball(center_px=center, score=score, on_floor=on_floor,
                         court_m=court.to_court(center) if (court and on_floor) else None)
@@ -62,7 +64,8 @@ def build_state(
                 best_ball = (score, ball)
 
     return FrameState(frame=frame, time_s=time_s, players=tuple(players),
-                      ball=best_ball[1] if best_ball else None, extra=dict(extra or {}))
+                      ball=best_ball[1] if best_ball else None, extra=dict(extra or {}),
+                      ball_candidates=tuple(candidates))
 
 
 def on_court(xy_m: tuple[float, float], margin_m: float = 0.0) -> bool:

@@ -43,6 +43,9 @@ class FrameState:
     players: tuple[Player, ...] = ()
     ball: Ball | None = None
     extra: dict[str, Any] = field(default_factory=dict)  # e.g. {"event": "serve"} from labels
+    # every ball the detector saw this frame, as (centre x, box bottom y, score) in pixels;
+    # the landing finder (vbcv.landing) needs them all, not just the best one
+    ball_candidates: tuple[tuple[float, float, float], ...] = ()
 
 
 @dataclass(frozen=True)

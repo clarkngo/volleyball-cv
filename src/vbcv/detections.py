@@ -141,15 +141,20 @@ def read_labels_csv(path: str | Path) -> tuple[dict[int, Dets], dict[int, float]
 Detector = Callable[[np.ndarray], Any]  # image (H x W x 3) -> sv.Detections-like
 
 
-def ultralytics_detector(weights: str = "yolo26n.pt", conf: float = 0.25) -> Detector:
-    """YOLO via Ultralytics (AGPL-3.0; ``pip install ultralytics supervision``)."""
+def ultralytics_detector(weights: str = "yolo26n.pt", conf: float = 0.25, imgsz: int | None = None) -> Detector:
+    """YOLO via Ultralytics (AGPL-3.0; ``pip install ultralytics supervision``).
+
+    ``imgsz``: the size the picture is resized to before detection (Ultralytics' default
+    is 640). A bigger size, e.g. 1920 for 1080p video, finds a small ball far more often.
+    """
     import supervision as sv
     from ultralytics import YOLO
 
     model = YOLO(weights)
 
     def detect(image: np.ndarray):
-        result = model(image, conf=conf, verbose=False)[0]
+        kw = {"imgsz": imgsz} if imgsz else {}
+        result = model(image, conf=conf, verbose=False, **kw)[0]
         return sv.Detections.from_ultralytics(result)
 
     return detect

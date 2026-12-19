@@ -98,7 +98,17 @@ We ran the pipeline on 8 s (205 frames) of `graz-arbesbach_2.avi` from the [Voll
 
 ### Where the ball lands
 
-[`src/vbcv/landing.py`](src/vbcv/landing.py) finds bounces from per-frame ball detections. It joins them into a path, ignores balls that sit still, and takes the touch point where a line through the falling points meets a line through the rising ones (the tennis "Cyclops" idea).
+Video runs find ball landings for you: after detecting every frame, the runner looks for bounces in the ball's path over the whole clip and marks them, so `ball_in_out` can judge them. The ball is small, so give it its own bigger model at full resolution:
+
+```bash
+vbcv-run --video videos/rec-gym-corner-cam-2026-10-21-8s.mp4 --seconds 4.6 \
+         --court examples/rec_gym_corner_court.json --rules ball_in_out \
+         --model ultralytics:yolo11s.pt --ball-model ultralytics:yolo11m.pt --ball-imgsz 1920
+```
+
+That gives one call: frame 75, **in**, 3.5 m inside the far end line (about 3 minutes on a laptop CPU; the ball model is the slow part). `--no-landings` turns the step off.
+
+On its own, [`src/vbcv/landing.py`](src/vbcv/landing.py) finds bounces from any per-frame ball detections. It joins them into a path, ignores balls that sit still, and takes the touch point where a line through the falling points meets a line through the rising ones (the tennis "Cyclops" idea).
 
 ```python
 from vbcv.landing import BallPoint, bounces
@@ -108,7 +118,7 @@ for b in bounces(points):
     print(b.frame, b.touch_px)          # map with court.to_court(b.touch_px)
 ```
 
-On the sample clip it finds the rally 1 landing at frame 75 (2.50 s). With the clip's court file, [`examples/rec_gym_corner_court.json`](examples/rec_gym_corner_court.json) (first shot only, 0–4.7 s), that touch maps to about 2–4 m inside the far end line: in. The court file's `source` note explains how it was built from the antennas and the net post when the floor's own lines can't be trusted. The ball is small, so detect it with a bigger model at full resolution, for example `YOLO("yolo11m.pt")(frame, imgsz=1920, conf=0.05, classes=[32])`. Results and pictures are on the [progress page](https://clarkngo.github.io/volleyball-cv/#rec-gym).
+On the sample clip it finds the rally 1 landing at frame 75 (2.50 s). With the clip's court file, [`examples/rec_gym_corner_court.json`](examples/rec_gym_corner_court.json) (first shot only, 0–4.7 s), that touch maps to about 2–4 m inside the far end line: in. The court file's `source` note explains how it was built from the antennas and the net post when the floor's own lines can't be trusted. Results and pictures are on the [progress page](https://clarkngo.github.io/volleyball-cv/#rec-gym).
 
 ## Swap and compare models
 

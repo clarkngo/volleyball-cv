@@ -16,10 +16,14 @@ be mapped onto the court with :meth:`vbcv.court.Court.to_court`.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Iterable
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Iterable
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from vbcv.court import Court
+    from vbcv.state import FrameState
 
 
 @dataclass(frozen=True)
@@ -106,6 +110,35 @@ def find_bounces(path: list[BallPoint], min_drop_px: float = 25.0, min_rise_px: 
     return out
 
 
-def bounces(points: Iterable[BallPoint], **kw) -> list[Bounce]:
+def bounces(points: Iterable[BallPoint], max_gap: int = 4, **kw) -> list[Bounce]:
     """All bounces from raw per-frame candidates."""
-    return [b for path in link_track(points) for b in find_bounces(path, **kw)]
+    return [b for path in link_track(points, max_gap=max_gap) for b in find_bounces(path, **kw)]
+
+
+def mark_landings(states: list["FrameState"], court: "Court | None" = None,
+                  every: int = 1) -> tuple[list["FrameState"], list[Bounce]]:
+    """Find bounces in a whole clip and mark them on its frame states.
+
+    Reads every frame's ``ball_candidates``; on the frame nearest each bounce, sets the
+    ball to the touch point with ``on_floor=True`` and, with a court, its court position.
+    Rules such as ``ball_in_out`` then judge those frames. ``every``: the clip was read
+    every Nth frame, so allow longer gaps between detections.
+
+    Needs the whole clip first (a bounce is only clear once the ball goes back up), so a
+    video run detects everything, then marks landings, then runs the rules.
+    """
+    from vbcv.state import Ball
+
+    points = [BallPoint(s.frame, x, bottom, score) for s in states for x, bottom, score in s.ball_candidates]
+    found = bounces(points, max_gap=4 * every)
+    out = list(states)
+    if not out:
+        return out, found
+    frames = np.array([s.frame for s in out])
+    for b in found:
+        i = int(np.argmin(np.abs(frames - b.frame)))
+        old = out[i].ball
+        ball = Ball(center_px=b.touch_px, score=old.score if old else 1.0, on_floor=True,
+                    court_m=court.to_court(b.touch_px) if court else None)
+        out[i] = replace(out[i], ball=ball, extra={**out[i].extra, "landing_px": b.touch_px})
+    return out, found
