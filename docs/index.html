@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volleyball CV: progress and findings</title>
+<meta name="description" content="Progress and findings of a volleyball computer vision project: any detection model, players mapped onto the court in metres, and FIVB rule checks. First real test on a public match video.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0c1626);--ink:light-dark(#10223a,#e8eef6);--mute:light-dark(#4a5a70,#a9b6c8);
+--blue:#1f5fb5;--soft:light-dark(#e9f0fa,#14233a);--orange:#f07a2a;--rule:light-dark(#d6deea,#23344f);
+--good:light-dark(#1d6b3a,#7fd39c);--weak:light-dark(#9a3412,#ffab7a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:8px}
+h3{font-size:19px;margin-bottom:6px}
+p{margin:0 0 10px;max-width:72ch}
+a{color:inherit;text-underline-offset:3px}
+code{font-size:.92em;background:var(--soft);padding:1px 5px;border-radius:4px}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.top{background:var(--blue);color:#fff}
+.top code{background:rgba(255,255,255,.15)}
+.lead{font-size:18px;max-width:64ch;margin-top:14px}
+.meta{font-size:14px;opacity:.9;margin-top:8px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.links a{background:#fff;color:#10223a;text-decoration:none;font-weight:600;font-size:15px;border-radius:999px;padding:6px 16px}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:28px;counter-reset:s}
+.stage{background:#fff;color:#10223a;border-radius:12px;padding:16px;position:relative;counter-increment:s}
+.stage::before{content:counter(s);position:absolute;top:14px;right:16px;font:700 28px Outfit,sans-serif;color:#d6deea}
+.stage.hot{background:#ffd21f}.stage.hot::before{color:#e0b400}
+.stage h3{font-size:20px}
+.stage p{font-size:15px;margin:0 0 8px}
+.st{display:inline-block;font-size:13px;font-weight:600;border-radius:999px;padding:1px 10px}
+.ok{background:#d8f0e0;color:#155a2c}.part{background:#fff1c2;color:#6b4e00}.no{background:#ffe2cf;color:#8a3a06}.todo{background:#e9f0fa;color:#10223a}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(14px,3vw,32px)}
+.fig b{display:block;font:700 clamp(30px,4vw,44px)/1 Outfit,sans-serif;color:var(--orange);margin-bottom:6px}
+.fig p{font-size:15px;color:var(--mute);margin:0}
+section{border-bottom:1px solid var(--rule)}
+.sub{color:var(--mute);margin-bottom:22px}
+.finding{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(18px,3vw,40px);align-items:start;padding:22px 0;border-top:1px solid var(--rule)}
+.finding:first-of-type{border-top:0;padding-top:0}
+.finding .n{font:700 15px Outfit,sans-serif;color:var(--orange);letter-spacing:.04em;text-transform:uppercase;margin-bottom:6px}
+.finding img{width:100%;height:auto;border-radius:10px;border:1px solid var(--rule);display:block}
+figcaption{font-size:14px;color:var(--mute);margin-top:6px}
+figure{margin:0}
+.close{display:grid;gap:10px;margin:14px 0 10px}
+.bar{display:grid;grid-template-columns:11em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:15px}
+.bar i{display:block;height:20px;border-radius:4px;background:var(--blue)}
+.bar.low i{background:var(--orange)}
+.bar span:last-child{font-weight:600;text-align:right}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:14px}
+.tablewrap{overflow-x:auto}
+.log{list-style:none;margin:0;padding:0;border-left:3px solid var(--blue)}
+.log li{padding:0 0 18px 20px;position:relative}
+.log li::before{content:"";position:absolute;left:-8px;top:6px;width:13px;height:13px;border-radius:50%;background:var(--bg);border:3px solid var(--blue)}
+.log time{font-weight:600;font-size:14px;color:var(--mute)}
+.log h3{margin:2px 0 4px}
+.log p{margin:0;color:var(--mute);font-size:15px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,48px)}
+ul.gap{padding-left:20px;margin:0}ul.gap li{margin:7px 0}
+footer{color:var(--mute);font-size:14px}
+footer p{max-width:none}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+@media(max-width:900px){.pipe,.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.finding{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.pipe,.figs,.two{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(0,1fr) 4.5em}.bar i{grid-column:1/-1;grid-row:2}}
+</style>
+</head>
+<body>
+
+<header class="band top">
+<div class="in">
+  <h1>Volleyball CV: progress and findings</h1>
+  <p class="lead">Our code now runs on real match video: any detection model finds the players, maps where they stand onto the court in metres, and checks volleyball rules. The first test taught us the most important thing so far: <b>where the camera stands decides which rules we can judge.</b></p>
+  <p class="meta">Updated 18 December 2026 · first real test on 8 seconds of one public match video · no GPU used</p>
+  <div class="links">
+    <a href="https://github.com/clarkngo/volleyball-cv">Code on GitHub</a>
+    <a href="https://github.com/clarkngo/volleyball-cv#run-on-a-video">How to run it</a>
+    <a href="https://clarkngo.github.io/volleyball-cv-lab/">Research notes</a>
+  </div>
+  <div class="pipe" aria-label="Pipeline and status">
+    <div class="stage">
+      <h3>Detect</h3>
+      <p>Any model, swapped by name: YOLO, RF-DETR, Hugging Face. People and the ball.</p>
+      <span class="st ok">Works on video</span>
+    </div>
+    <div class="stage">
+      <h3>Track</h3>
+      <p>Each player keeps one id across frames (ByteTrack).</p>
+      <span class="st part">Works; ids swap at the net</span>
+    </div>
+    <div class="stage">
+      <h3>Map to the court</h3>
+      <p>4 points on one frame turn pixels into court metres. Benches, referees and fans are dropped.</p>
+      <span class="st ok">Works</span>
+    </div>
+    <div class="stage hot">
+      <h3>Check rules</h3>
+      <p>One file per rule, one owner per rule. Calls come with the evidence used.</p>
+      <span class="st part">First rule needs another camera</span>
+    </div>
+  </div>
+</div>
+</header>
+
+<section class="band">
+<div class="in figs">
+  <div class="fig"><b>21</b><p>frames per second on a laptop CPU, detection and tracking together (smallest YOLO model)</p></div>
+  <div class="fig"><b>1.9 cm</b><p>of floor per pixel at the near end line: fine enough to judge</p></div>
+  <div class="fig"><b>5.5 cm</b><p>of floor per pixel at the net, from the same camera: too coarse</p></div>
+  <div class="fig"><b>8</b><p>false centre-line faults in 8 seconds of normal play</p></div>
+</div>
+</section>
+
+<section class="band" id="findings">
+<div class="in">
+  <h2>What the first real test found</h2>
+  <p class="sub">8 seconds (205 frames) of a men's Austrian Volley League match from the public TU Graz VB14 dataset: 1080p, 25 frames per second, one fixed camera behind an end line.</p>
+
+  <div class="finding">
+    <div>
+      <div class="n">Finding 1 · works</div>
+      <h3>Four points are enough to map the court</h3>
+      <p>The far end line is hidden behind the net, so we gave the tool only the near half: the two near corners and the two ends of the centre line. One corner is just off-screen, so we found it by extending the painted lines.</p>
+      <p><b>The check:</b> from those 4 points, the code predicted where the far corners must be, and they land exactly where the painted sidelines end behind the far team. The mapping is right without us ever seeing the far court.</p>
+    </div>
+    <figure>
+      <img src="img/court-check.jpg" width="1280" height="720" alt="A volleyball hall seen from behind one end line, with the court lines the code predicts drawn in yellow over the painted orange lines. The predicted far corners meet the ends of the painted sidelines.">
+      <figcaption>Yellow: the court as the code sees it. Red dots: the 4 points we gave it.</figcaption>
+    </figure>
+  </div>
+
+  <div class="finding">
+    <div>
+      <div class="n">Finding 2 · works</div>
+      <h3>Off-the-shelf detection finds every player</h3>
+      <p>The smallest YOLO model, trained on everyday photos and not on volleyball, boxed every player, and the tracker gave each one an id.</p>
+      <p>Dropping anyone more than 1 m outside the court lines removed the bench, the fans and the referee on his stand, with no extra model.</p>
+      <p>All of this ran at 21 frames per second on a laptop CPU, near the video's own 25.</p>
+    </div>
+    <figure>
+      <img src="img/frames.jpg" width="1280" height="780" alt="Six frames from the match with green boxes around each player, their track id and their position on the court in metres. People on the bench and the referee have no box.">
+      <figcaption>Six frames: boxes, ids and court positions in metres. No boxes on the bench or the referee.</figcaption>
+    </figure>
+  </div>
+
+  <div class="finding">
+    <div>
+      <div class="n">Finding 3 · the big one</div>
+      <h3>From behind the end line, the net is too far away to judge a foot fault</h3>
+      <p>The camera sees the floor at a slant, so one pixel covers more floor the farther away it is:</p>
+      <div class="close" role="img" aria-label="Floor covered by one pixel: 1.9 cm at the near end line, 4.0 cm at the attack line, 5.5 cm at the centre line">
+        <div class="bar"><span>Near end line</span><i style="width:35%"></i><span>1.9 cm</span></div>
+        <div class="bar"><span>Attack line</span><i style="width:73%"></i><span>4.0 cm</span></div>
+        <div class="bar low"><span>Centre line (net)</span><i style="width:100%"></i><span>5.5 cm</span></div>
+      </div>
+      <p>A foot fault means the whole foot is past the line, about 15 cm, which is <b>under 3 pixels</b> at the net. But a box's bottom edge sits 5–10 pixels off the real shoe, which is 0.3–0.6 m. So the rule made 8 false calls in 8 seconds, all 0.2–0.6 m "past" the line.</p>
+      <p><b>What fixes it:</b> a camera at the side of the court, level with the net. There the centre line runs across the picture instead of away from it.</p>
+    </div>
+    <figure>
+      <img src="img/net-zoom.jpg" width="900" height="450" alt="Close-up of players at the net. A red-shirted player on the far side stands at the centre line; the bottom of their green box sits a few pixels below their shoes, and the code reads that as 0.37 metres onto the near side.">
+      <figcaption>The red player labelled #9 (8.6, 4.8) is standing at the net. Their box ends a few pixels below their shoes, which the code reads as 0.37 m onto the other side: a false fault.</figcaption>
+    </figure>
+  </div>
+
+  <div class="finding">
+    <div>
+      <div class="n">Finding 4 · partly fixed</div>
+      <h3>Ids swap between players on opposite sides of the net</h3>
+      <p>From this camera, near and far players overlap in the picture. The tracker sometimes passes a near player's id to someone on the far side, so that player suddenly seems to be 1.4–4.7 m into the other court. That caused 3 more false calls.</p>
+      <p>The rule now ignores anything more than 1 m past the line, because no foot fault looks like that. A sturdier fix: tell the teams apart by shirt colour, so a player's side never depends on the tracker.</p>
+    </div>
+    <figure>
+      <img src="img/frame-87.jpg" width="1280" height="720" alt="A full frame of play with boxes, ids and court positions for every player, the predicted court lines, and a fault call printed in the top left.">
+      <figcaption>One full annotated frame, with the court, the players, their ids and a (false) call in the top left.</figcaption>
+    </figure>
+  </div>
+</div>
+</section>
+
+<section class="band" id="rules">
+<div class="in">
+  <h2>What it means for each rule</h2>
+  <p class="sub">A camera behind the end line is good for what happens near it. Rules at the net need a side camera.</p>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Rule</th><th>What it needs</th><th>Best camera</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td><b>Centre-line foot fault</b></td><td>Players + court</td><td>Side, level with the net</td><td><span class="st part">Code done; needs side footage</span></td></tr>
+      <tr><td><b>Server foot fault</b></td><td>Players + court + serve moment</td><td>Behind the end line (what we have)</td><td><span class="st todo">Not started: good next rule</span></td></tr>
+      <tr><td><b>Ball in or out</b></td><td>Ball tracker + landing moment + court</td><td>Behind the end line for end-line calls; side for sideline calls</td><td><span class="st part">Stub; needs a ball tracker</span></td></tr>
+      <tr><td><b>Rally end</b></td><td>Ball on the floor, or labelled events</td><td>Any</td><td><span class="st todo">Not started</span></td></tr>
+      <tr><td><b>Touches per side</b> (max 3)</td><td>Ball–player contact + net crossing</td><td>Side</td><td><span class="st todo">Not started</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+</section>
+
+<section class="band" id="next">
+<div class="in two">
+  <div>
+    <h2>Next steps</h2>
+    <ul class="gap">
+      <li><b>Run on our own footage</b>, especially any side-camera video at the net, to test the centre-line rule properly.</li>
+      <li><b>Server foot fault</b> as the next rule: it happens near the camera, where 1 pixel is about 2 cm.</li>
+      <li><b>Team by shirt colour</b>, so players' sides don't depend on the tracker.</li>
+      <li><b>A ball tracker</b> (TrackNet) plugged in as one more model, for in/out.</li>
+      <li><b>Label a short "golden" clip</b> by hand, so every rule and model gets a real accuracy score.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Progress log</h2>
+    <ol class="log" reversed>
+      <li><time datetime="2026-12-18">18 Dec 2026</time><h3>First test on real video</h3><p>8 s of TU Graz VB14. Findings above. Rule now ignores crossings over 1 m.</p></li>
+      <li><time datetime="2026-12-18">18 Dec 2026</time><h3>Video input</h3><p>Run any model and tracker on a video, a court tool that needs only 4 points, and an off-court filter.</p></li>
+      <li><time datetime="2026-12-18">18 Dec 2026</time><h3>Swap and compare models</h3><p>Name any model as <code>family:variant</code> and compare speed and accuracy on the same clip.</p></li>
+      <li><time datetime="2026-12-18">18 Dec 2026</time><h3>Shared code started</h3><p>One data format for all models and rules, court mapping, and the centre-line rule as a worked example.</p></li>
+    </ol>
+  </div>
+</div>
+</section>
+
+<footer class="band">
+<div class="in">
+  <p><b>To follow along:</b> on the <a href="https://github.com/clarkngo/volleyball-cv">GitHub repo</a>, click Watch, then All Activity, to get a notice for each change. This page is updated when findings change.</p>
+  <p><b>Video credit:</b> frames are from <code>graz-arbesbach_2.avi</code> in the <a href="https://www.tugraz.at/institute/icg/research/team-bischof/learning-recognition-surveillance/downloads/vb14">Volleyball Activity Dataset 2014 (VB14)</a>, Institute of Computer Graphics and Vision, TU Graz, shown here for research. G. Waltner, T. Mauthner and H. Bischof, “Indoor Activity Detection and Recognition for Automated Sport Games Analysis”, AAPR/OAGM 2014; and “Improved Sport Activity Recognition using Spatio-temporal Context”, DVS/GSSS 2014.</p>
+  <p>Code under the MIT licence. Detection by Ultralytics YOLO11n (AGPL-3.0, an optional install); tracking by Roboflow trackers (Apache 2.0).</p>
+</div>
+</footer>
+
+</body>
+</html>

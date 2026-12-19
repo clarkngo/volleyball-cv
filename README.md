@@ -4,6 +4,8 @@
 
 Shared code for a volleyball computer vision research project: detect the court, players and ball with any model, then check volleyball rules. Research notes, meetings and reading live in [volleyball-cv-lab](https://clarkngo.github.io/volleyball-cv-lab/).
 
+**Progress and findings:** https://clarkngo.github.io/volleyball-cv/
+
 One small Python package so **any model** can feed **any rule**. Each team member owns one rule; the rules combine because they all read the same per-frame format.
 
 ```text
