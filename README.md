@@ -19,7 +19,8 @@ any model ──► Detections ──► Court mapping ──► FrameState ─�
 | Rules | [`src/vbcv/rules/`](src/vbcv/rules/) | One file per rule, all with the same `update(state) → calls` interface. |
 | Models | [`src/vbcv/models.py`](src/vbcv/models.py) | Loads any detector by name, `family:variant`, so models are a setting, not code. |
 | Compare | [`src/vbcv/evaluate.py`](src/vbcv/evaluate.py) | Runs several models on the same frames; reports speed, and player and ball precision/recall against labels. |
-| Runner | [`src/vbcv/runner.py`](src/vbcv/runner.py) | Plays a clip through the rules and writes one timeline of calls. |
+| Runner | [`src/vbcv/runner.py`](src/vbcv/runner.py) | Plays a labels file or a video through the rules and writes one timeline of calls; for video also a tracks file and an annotated copy. |
+| Court tool | [`src/vbcv/court_tool.py`](src/vbcv/court_tool.py) | Makes a court file for a camera from 4 court points, and draws it over a frame to check it. |
 
 The core needs only **numpy**. Supervision (MIT) and model libraries are optional installs. Ultralytics is AGPL-3.0, so it stays optional and the core stays permissive.
 
@@ -40,6 +41,44 @@ To install the package with extras in a virtual environment:
 ```bash
 python3 -m venv .venv && source .venv/bin/activate && pip install -e ".[dev,supervision]"
 ```
+
+## Run on a video
+
+```bash
+pip install -e ".[video,ultralytics]"
+```
+
+**1. Make a court file for the camera** (once per camera position). Save a frame with a pixel grid, read off 4 court points, then check the drawn court lines match the painted ones:
+
+```bash
+vbcv-court frame match.mp4 --at 2 --out frame.png
+```
+
+```bash
+vbcv-court save --corners "near_left=47,1045 near_right=2020,1026 center_right=1465,742 center_left=356,742" --out court.json --video match.mp4 --at 2 --check check.png
+```
+
+Use the 4 corners if you can see them; otherwise any 4 of: `near_left`, `near_right`, `far_left`, `far_right`, `center_left`, `center_right`, `near_attack_left`, `near_attack_right`, `far_attack_left`, `far_attack_right` (no 3 on one line). A point may be just off-screen: extend the painted lines to find it. With the full OpenCV build, `vbcv-court click match.mp4 --out court.json` lets you click the 4 corners instead.
+
+**2. Run the rules:**
+
+```bash
+vbcv-run --video match.mp4 --court court.json --start 30 --seconds 10 --out outputs/calls.csv --tracks-out outputs/tracks.csv --draw outputs/annotated.mp4
+```
+
+- Detection uses `--model` (default `ultralytics:yolo11n.pt`, downloaded on first use; any `family:variant` works).
+- Players are tracked with ByteTrack (Roboflow's `trackers` package, Apache 2.0); `--tracker none` turns it off.
+- People more than `--court-margin` metres (default 1) outside the court lines are dropped: benches, referees, fans.
+- `--draw` writes a copy of the video with the court lines, player boxes, ids, court positions and calls, to check results by eye.
+- `--tracks-out` writes what the pipeline kept in the labels CSV format. Fix it by hand and run it back with `--labels`: model output becomes a head start on ground truth.
+
+### First real test: TU Graz VB14
+
+We ran the pipeline on 8 s (205 frames) of `graz-arbesbach_2.avi` from the [Volleyball Activity Dataset 2014](https://www.tugraz.at/institute/icg/research/team-bischof/learning-recognition-surveillance/downloads/vb14) (TU Graz; 1080p, 25 fps, camera behind one end line). Its court file is [`examples/graz_vb14_court.json`](examples/graz_vb14_court.json). The video is not in this repo.
+
+- **Court:** the far end line is hidden behind the net, so the court file uses the near corners and the centre-line ends. The far corners it predicts land where the painted sidelines visibly end: a good independent check.
+- **Detection and tracking:** YOLO11n found every player; the court margin dropped the benches, fans and the referee on his stand. 21 frames/s on a laptop CPU, no GPU.
+- **Centre-line rule: not usable from this camera.** At the net, 1 pixel covers 5.5 cm of floor along the court (1.9 cm at the near end line). The rule's threshold is under 3 px, while box bottoms wobble by 5–10 px, so it made 8 false calls in 8 s of normal play, all 0.2–0.6 m past the line. A further 3 calls (1.4–4.7 m past) were ids swapped between players on opposite sides of the net; those are now ignored. This rule needs a side camera level with the net.
 
 ## Swap and compare models
 
@@ -78,7 +117,7 @@ Ordered from easiest to hardest. Rules 1 and 2 don't need the ball, so they can 
 
 | # | Rule (FIVB) | Needs | Status | Owner |
 |---|---|---|---|---|
-| 1 | Centre-line foot fault (11.2.2.1) | Players + court | **Example done**: [`center_line.py`](src/vbcv/rules/center_line.py) | |
+| 1 | Centre-line foot fault (11.2.2.1) | Players + court + **side camera at the net** | **Example done**: [`center_line.py`](src/vbcv/rules/center_line.py); too noisy from an end-line camera | |
 | 2 | Server foot fault (12.4.3) | Players + court + serve moment | Not started | |
 | 3 | Ball in / out on landing (8.3, 8.4) | Ball + landing frame + court | **Stub**: trusts a labeled landing frame ([`ball_in_out.py`](src/vbcv/rules/ball_in_out.py)) | |
 | 4 | Rally end / dead ball | Ball on floor, or VNL-STES "score" events | Not started | |
@@ -100,7 +139,7 @@ Ordered from easiest to hardest. Rules 1 and 2 don't need the ball, so they can 
 | `on_floor` | `true` on the frame the ball lands |
 | `event` | Frame-level label, e.g. `serve` |
 
-**Court JSON**: the four court corners clicked on one frame from a fixed camera, in pixels: `near_left`, `near_right`, `far_right`, `far_left`. "Near" is the end line closest to the camera. See [`examples/court_example.json`](examples/court_example.json).
+**Court JSON**: 4 court points on one frame from a fixed camera, in pixels: usually the corners `near_left`, `near_right`, `far_right`, `far_left`, or any 4 named points (see "Run on a video"). "Near" is the end line closest to the camera. Make one with `vbcv-court`. Examples: [`court_example.json`](examples/court_example.json) (synthetic), [`graz_vb14_court.json`](examples/graz_vb14_court.json) (real).
 
 ## Known limits
 
@@ -108,4 +147,6 @@ Ordered from easiest to hardest. Rules 1 and 2 don't need the ball, so they can 
 - **Ball in the air:** the court mapping is only valid on the floor, so the ball gets court metres only on its landing frame.
 - **Landing frame:** comes from labels for now; detecting it from the ball's path is part of rule 3.
 - **Confidence values** are placeholders (farther from the line means surer) until we measure accuracy on real clips.
-- **Live model adapters** (`ultralytics_detector`, `states_from_video`) are written but untested here: they need `opencv-python`, `supervision` and model weights.
+- **Camera position decides which rules are possible.** From behind an end line, the far half of the court and the net area have coarse resolution (see the VB14 test). Net and centre-line rules need a side camera.
+- **Track ids swap** when players on opposite sides of the net overlap in the image. Team from jersey colour would make sides sturdier than positions.
+- **Tested models:** only Ultralytics YOLO11n on video so far. The RF-DETR and Hugging Face loaders are written but not yet run.

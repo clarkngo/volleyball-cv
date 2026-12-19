@@ -14,12 +14,14 @@ supervision = ["supervision>=0.25"]
 ultralytics = ["ultralytics"]
 rfdetr = ["rfdetr"]
 transformers = ["transformers", "torch", "supervision>=0.25"]
-video = ["opencv-python-headless"]
+# Video input, the court tool (its click window needs this full OpenCV build) and tracking.
+video = ["opencv-python", "supervision>=0.25", "trackers"]
 dev = ["pytest>=8"]
 
 [project.scripts]
 vbcv-run = "vbcv.runner:main"
 vbcv-compare = "vbcv.evaluate:main"
+vbcv-court = "vbcv.court_tool:main"
 
 [build-system]
 requires = ["setuptools>=68"]

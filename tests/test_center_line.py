@@ -53,3 +53,8 @@ def test_players_without_track_id_are_skipped():
     for n in range(8):
         out += rule.update(frame(n, (None, 9.5, 4.5)))
     assert out == []
+
+
+def test_far_jumps_are_tracking_errors_not_faults():
+    """An id that suddenly sits 4 m into the other court was swapped, not a foot fault."""
+    assert run(CenterLineFault(), SETTLE + [13.2, 13.2, 13.2]) == []

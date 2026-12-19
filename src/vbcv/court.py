@@ -30,6 +30,27 @@ CORNERS_M = {
     "far_right": (LENGTH_M, WIDTH_M),
     "far_left": (LENGTH_M, 0.0),
 }
+# Every point a court file may name: the corners, plus where the centre line and the
+# attack lines meet the sidelines. Any 4 of them (no 3 on one line) fix the mapping, so
+# a camera that can't see the far end line can use the centre line instead.
+LANDMARKS_M = {
+    **CORNERS_M,
+    "center_left": (CENTER_X_M, 0.0),
+    "center_right": (CENTER_X_M, WIDTH_M),
+    "near_attack_left": (CENTER_X_M - ATTACK_LINE_FROM_CENTER_M, 0.0),
+    "near_attack_right": (CENTER_X_M - ATTACK_LINE_FROM_CENTER_M, WIDTH_M),
+    "far_attack_left": (CENTER_X_M + ATTACK_LINE_FROM_CENTER_M, 0.0),
+    "far_attack_right": (CENTER_X_M + ATTACK_LINE_FROM_CENTER_M, WIDTH_M),
+}
+
+
+def _has_three_in_a_line(pts: list[tuple[float, float]]) -> bool:
+    from itertools import combinations
+
+    for a, b, c in combinations(pts, 3):
+        if abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) < 1e-9:
+            return True
+    return False
 
 
 def solve_homography(src: np.ndarray, dst: np.ndarray) -> np.ndarray:
@@ -55,25 +76,38 @@ def apply_homography(h: np.ndarray, pts: np.ndarray) -> np.ndarray:
 
 @dataclass
 class Court:
-    """Maps floor pixels to court metres for one fixed camera position."""
+    """Maps floor pixels to court metres for one fixed camera position.
+
+    ``image_corners_px`` maps landmark names (see :data:`LANDMARKS_M`) to pixels. Usually
+    the 4 corners; any 4 or more landmarks work as long as no 3 of 4 are on one line.
+    Points may lie outside the image (e.g. a corner just off-screen, found by extending
+    the lines).
+    """
 
     image_corners_px: dict[str, tuple[float, float]]
 
     def __post_init__(self) -> None:
-        missing = [n for n in CORNER_NAMES if n not in self.image_corners_px]
-        if missing:
-            raise ValueError(f"missing court corners: {missing}")
-        src = np.array([self.image_corners_px[n] for n in CORNER_NAMES])
-        dst = np.array([CORNERS_M[n] for n in CORNER_NAMES])
+        unknown = [n for n in self.image_corners_px if n not in LANDMARKS_M]
+        if unknown:
+            raise ValueError(f"unknown court points {unknown}; use: {', '.join(LANDMARKS_M)}")
+        names = list(self.image_corners_px)
+        if len(names) < 4:
+            missing = [n for n in CORNER_NAMES if n not in self.image_corners_px]
+            raise ValueError(f"need 4 court points, got {len(names)} (missing court corners: {missing})")
+        court_pts = [LANDMARKS_M[n] for n in names]
+        if len(names) == 4 and _has_three_in_a_line(court_pts):
+            raise ValueError(f"3 of these court points are on one line: {names}; pick another")
+        src = np.array([self.image_corners_px[n] for n in names], dtype=float)
+        dst = np.array(court_pts, dtype=float)
         self.to_court_h = solve_homography(src, dst)
         self.to_image_h = solve_homography(dst, src)
 
     @classmethod
     def from_json(cls, path: str | Path) -> "Court":
-        """Load ``{"near_left": [x, y], "near_right": [...], "far_right": [...], "far_left": [...]}``."""
+        """Load ``{"image_corners_px": {"near_left": [x, y], ...}}`` (or the dict on its own)."""
         data = json.loads(Path(path).read_text())
-        corners = data.get("image_corners_px", data)
-        return cls({k: tuple(v) for k, v in corners.items() if k in CORNER_NAMES})
+        points = data.get("image_corners_px", data.get("image_points_px", data))
+        return cls({k: tuple(v) for k, v in points.items() if k in LANDMARKS_M})
 
     def to_court(self, xy_px: tuple[float, float]) -> tuple[float, float]:
         """Pixel on the floor -> court metres. Only valid for points on the floor."""
