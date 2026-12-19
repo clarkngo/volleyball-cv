@@ -1,5 +1,6 @@
 """Bounce finding on made-up ball paths."""
 
+import numpy as np
 import pytest
 
 from vbcv.landing import BallPoint, bounces, drop_static, find_bounces, link_track
@@ -64,3 +65,60 @@ def test_rally_1_landing_on_the_sample_clip_is_in():
     assert court.to_court((1281, 736)) == pytest.approx((9, 9), abs=0.01)
     x, y = court.to_court((527, 722))     # rally 1 touch point, frame 75
     assert is_in((x, y)) and 12 < x < 17 and 3 < y < 6
+
+
+def _states_with_bounce(court, touch_m=(13.0, 4.5), n=18, touch_frame=10):
+    """Frame states whose ball candidates fall to ``touch_m`` and rise again, plus a still ball."""
+    from vbcv.state import FrameState
+
+    tx, ty = court.to_image(touch_m)
+    out = []
+    for f in range(n):
+        dt = f - touch_frame
+        y = ty - abs(dt) * (12.0 if dt < 0 else 8.0)
+        cands = ((tx + 3 * dt, y, 0.8), (5.0, 5.0, 0.3))   # moving ball + a spare ball sitting still
+        out.append(FrameState(frame=f, time_s=f / 30, ball_candidates=cands))
+    return out
+
+
+def test_mark_landings_sets_the_touch_frame():
+    from pathlib import Path
+
+    from vbcv.court import Court
+    from vbcv.landing import mark_landings
+
+    court = Court.from_json(Path(__file__).parent.parent / "examples" / "court_example.json")
+    states, found = mark_landings(_states_with_bounce(court), court)
+    assert len(found) == 1
+    marked = [s for s in states if s.ball is not None and s.ball.on_floor]
+    assert [s.frame for s in marked] == [10]
+    assert marked[0].ball.court_m == pytest.approx((13.0, 4.5), abs=0.05)
+
+
+def test_video_run_gives_an_in_out_call(tmp_path):
+    """Video + replay labels with a bouncing ball -> the runner finds the landing and judges it."""
+    cv2 = pytest.importorskip("cv2")
+    import csv
+    from pathlib import Path
+
+    from vbcv.court import Court
+    from vbcv.runner import main
+
+    root = Path(__file__).parent.parent
+    court_path = root / "examples" / "court_example.json"
+    court = Court.from_json(court_path)
+    clip, labels, calls = tmp_path / "clip.mp4", tmp_path / "labels.csv", tmp_path / "calls.csv"
+    out = cv2.VideoWriter(str(clip), cv2.VideoWriter_fourcc(*"mp4v"), 30, (1280, 720))
+    with open(labels, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["frame", "time_s", "class", "x1", "y1", "x2", "y2", "track_id", "score", "on_floor", "event"])
+        for s in _states_with_bounce(court, touch_m=(16.0, 2.0)):
+            out.write(np.full((720, 1280, 3), 40, np.uint8))
+            x, bottom, score = s.ball_candidates[0]
+            w.writerow([s.frame, round(s.time_s, 3), "ball", x - 5, bottom - 10, x + 5, bottom, "", score, "", ""])
+    out.release()
+    assert main(["--video", str(clip), "--court", str(court_path), "--model", f"replay:{labels}",
+                 "--tracker", "none", "--rules", "ball_in_out", "--out", str(calls)]) == 0
+    rows = list(csv.DictReader(open(calls)))
+    assert [(r["frame"], r["verdict"]) for r in rows] == [("10", "in")]
+    assert float(rows[0]["ball_x_m"]) == pytest.approx(16.0, abs=0.1)

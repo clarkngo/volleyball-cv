@@ -67,10 +67,10 @@ def licence_of(spec: str) -> str:
 # ---------------------------------------------------------------- real model families
 
 @register("ultralytics", licence="AGPL-3.0", variants="yolo26n.pt … yolo26x.pt, yolo11s.pt, yolov8m.pt, or your own .pt")
-def _ultralytics(variant: str, conf: float = 0.25, **_: Any) -> Detector:
+def _ultralytics(variant: str, conf: float = 0.25, imgsz: int | None = None, **_: Any) -> Detector:
     from vbcv.detections import ultralytics_detector
 
-    return ultralytics_detector(variant, conf=conf)
+    return ultralytics_detector(variant, conf=conf, imgsz=imgsz)
 
 
 RFDETR_CLASSES = {"nano": "RFDETRNano", "small": "RFDETRSmall", "medium": "RFDETRMedium",
