@@ -50,3 +50,17 @@ def test_far_jumps_start_a_new_path():
     b = [BallPoint(f, 1500, 200 + f) for f in range(18, 30)]
     paths = link_track(a + b)
     assert len(paths) == 2 and len(find_bounces(paths[0])) == 1
+
+
+def test_rally_1_landing_on_the_sample_clip_is_in():
+    """The landing found on the sample clip, mapped with its court file."""
+    from pathlib import Path
+
+    from vbcv.court import Court, is_in
+
+    court = Court.from_json(Path(__file__).parent.parent / "examples" / "rec_gym_corner_court.json")
+    # the antennas stand on the sidelines, right on the centre line
+    assert court.to_court((113, 823)) == pytest.approx((9, 0), abs=0.01)
+    assert court.to_court((1281, 736)) == pytest.approx((9, 9), abs=0.01)
+    x, y = court.to_court((527, 722))     # rally 1 touch point, frame 75
+    assert is_in((x, y)) and 12 < x < 17 and 3 < y < 6

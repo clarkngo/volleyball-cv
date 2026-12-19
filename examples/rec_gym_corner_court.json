@@ -1,0 +1,25 @@
+{
+  "image_corners_px": {
+    "center_left": [
+      113.0,
+      823.0
+    ],
+    "center_right": [
+      1281.0,
+      736.0
+    ],
+    "far_right": [
+      747.0,
+      691.0
+    ],
+    "far_left": [
+      -72.0,
+      721.0
+    ]
+  },
+  "source": {
+    "video": "videos/rec-gym-corner-cam-2026-10-21-8s.mp4 (1920x1080, 30 fps); valid for the first shot only, 0 to 4.7 s (the camera cuts at 4.7 s)",
+    "method": "Camera beside the left net post, looking along the net. The sidelines are under the antennas (x 113 and x 1281); the centre line runs through the right net post's base (1345,731) toward the vanishing point of lines parallel to the net (3020,606). The far corners come from a camera model fitted to the two floor vanishing points ((3020,606) and (-286,604); focal length about 1600 px) and a 9 m court width, assuming a regulation 9 m deep half. far_left is off the left edge of the picture.",
+    "accuracy": "About 13-15 cm per pixel at the far end. Reading the left sideline from the thick black floor line instead of the post moves far-court points by up to about 1.4 m along the court. The gym floor has basketball lines that cross the court; the volleyball lines were not read directly."
+  }
+}
