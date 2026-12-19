@@ -103,7 +103,7 @@ footer p{max-width:none}
     <div class="stage hot">
       <h3>Check rules</h3>
       <p>One file per rule, one owner per rule. Ball landings are found from the ball's path.</p>
-      <span class="st part">Landing found; in/out needs the court lines</span>
+      <span class="st part">First in/out call made (rally 1: in)</span>
     </div>
   </div>
 </div>
@@ -235,20 +235,17 @@ footer p{max-width:none}
     </div>
     <figure>
       <img src="img/rec-line-zoom.jpg" width="1200" height="385" alt="Zoomed floor at the moment of touch: the ball sits on a thin dark line about a metre in front of the far wall, with a thicker black line slightly nearer the camera.">
-      <figcaption>The touch, zoomed: the ball is on a thin dark line in front of the far wall. A thicker black line runs slightly nearer the camera.</figcaption>
+      <figcaption>The touch, zoomed: the ball is on the thin dark line in front of the far wall, which is the volleyball end line. The thicker black line nearer the camera belongs to another sport.</figcaption>
     </figure>
   </div>
 
   <div class="finding">
     <div>
-      <div class="n">Finding 8 · the honest answer</div>
-      <h3>In or out? It depends on which line is the court's</h3>
-      <p>This gym floor carries lines for several sports, close together. The ball touches down <b>on the thin dark line</b> about a metre in front of the far wall, the same line the defender's back foot is on.</p>
-      <ul class="gap">
-        <li>If that thin line is the volleyball end line: <b>in</b> (a ball on the line is in).</li>
-        <li>If the end line is the thicker black line about 15 pixels nearer the camera: <b>out</b>.</li>
-      </ul>
-      <p>So the vision part worked, and the call is blocked only by not knowing the court. For close calls, an in/out system needs the exact court lines: a court file made from the right lines, or marker tape at the corners when filming.</p>
+      <div class="n">Finding 8 · first call: in</div>
+      <h3>Rally 1: the ball lands on the end line, so it's in</h3>
+      <p>This gym floor carries lines for several sports, close together. The ball touches down <b>on the thin dark line</b> about a metre in front of the far wall, the same line the defender's back foot is on. Clark confirmed that thin line is the volleyball end line, and a ball touching the line counts as in. It also lands well inside the left sideline, which runs straight down from the net's antenna.</p>
+      <p><b>Call: in.</b> That matches the play: the defender dives for it and can't keep it up.</p>
+      <p>The vision part found the landing on its own. The line itself still came from a person who knows the gym: in a multi-sport gym the next line over was only about 15 pixels away and would have flipped the call. For a system that makes calls by itself, we need the exact court lines from a court file or marker tape at the corners when filming.</p>
       <p><b>Rally 2 is not an in/out call at all:</b> the spike hits the far defender's arm and flies into the bags. A ball touched by the defending team is their fault wherever it lands, so we also need to detect touches.</p>
     </div>
     <figure>
@@ -269,7 +266,7 @@ footer p{max-width:none}
     <tbody>
       <tr><td><b>Centre-line foot fault</b></td><td>Players + court</td><td>Side, level with the net</td><td><span class="st part">Code done; needs side footage</span></td></tr>
       <tr><td><b>Server foot fault</b></td><td>Players + court + serve moment</td><td>Behind the end line (what we have)</td><td><span class="st todo">Not started: good next rule</span></td></tr>
-      <tr><td><b>Ball in or out</b></td><td>Ball path + landing finder + exact court lines</td><td>Behind the end line for end-line calls; side for sideline calls</td><td><span class="st part">Landing finder works; needs the court lines</span></td></tr>
+      <tr><td><b>Ball in or out</b></td><td>Ball path + landing finder + exact court lines</td><td>Behind the end line for end-line calls; side for sideline calls</td><td><span class="st part">Landing finder works; first call made, court file next</span></td></tr>
       <tr><td><b>Touched by the defence</b></td><td>Ball path + player boxes (a sudden change of direction next to a player)</td><td>Any</td><td><span class="st todo">New: found in rally 2</span></td></tr>
       <tr><td><b>Rally end</b></td><td>Ball on the floor, or labelled events</td><td>Any</td><td><span class="st todo">Not started</span></td></tr>
       <tr><td><b>Touches per side</b> (max 3)</td><td>Ball–player contact + net crossing</td><td>Side</td><td><span class="st todo">Not started</span></td></tr>
@@ -284,7 +281,7 @@ footer p{max-width:none}
   <div>
     <h2>Next steps</h2>
     <ul class="gap">
-      <li><b>Mark the court when filming</b>, or confirm which lines are the volleyball court in our gym, so the court file and the in/out call can be finished.</li>
+      <li><b>A court file for our gym</b> from the confirmed lines, so in/out calls come out in metres without anyone reading the picture. Marker tape at the corners when filming makes this easier.</li>
       <li><b>Side-camera footage at the net</b>, to test the centre-line rule properly.</li>
       <li><b>Server foot fault</b> as the next rule: it happens near the camera, where 1 pixel is about 2 cm.</li>
       <li><b>Team by shirt colour</b>, so players' sides don't depend on the tracker.</li>
@@ -296,7 +293,7 @@ footer p{max-width:none}
   <div>
     <h2>Progress log</h2>
     <ol class="log" reversed>
-      <li><time datetime="2026-12-18">18 Dec 2026</time><h3>Landing finder and a first in/out attempt</h3><p>Finds where the ball touches the floor from its path. On our clip: landing found; the call depends on the court lines.</p></li>
+      <li><time datetime="2026-12-18">18 Dec 2026</time><h3>Landing finder and a first in/out call</h3><p>Finds where the ball touches the floor from its path. On our clip: rally 1 lands on the end line, so it is in.</p></li>
       <li><time datetime="2026-12-18">18 Dec 2026</time><h3>Our own footage</h3><p>Ran on 11 rallies of recreational play; compared YOLO sizes; added an 8-second sample clip to the repo.</p></li>
       <li><time datetime="2026-12-18">18 Dec 2026</time><h3>First test on real video</h3><p>8 s of TU Graz VB14. Findings above. Rule now ignores crossings over 1 m.</p></li>
       <li><time datetime="2026-12-18">18 Dec 2026</time><h3>Video input</h3><p>Run any model and tracker on a video, a court tool that needs only 4 points, and an off-court filter.</p></li>
