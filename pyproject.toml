@@ -1,0 +1,33 @@
+[project]
+name = "vbcv"
+version = "0.1.0"
+description = "Volleyball computer vision lab: model-agnostic detections, court mapping and rule checks"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+readme = "README.md"
+dependencies = ["numpy>=1.24"]
+
+[project.optional-dependencies]
+# Detection format, ByteTrack and converters from many model libraries (MIT).
+supervision = ["supervision>=0.25"]
+# Model adapters. Ultralytics is AGPL-3.0: keep it optional so the core stays permissive.
+ultralytics = ["ultralytics"]
+rfdetr = ["rfdetr"]
+transformers = ["transformers", "torch", "supervision>=0.25"]
+video = ["opencv-python-headless"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+vbcv-run = "vbcv.runner:main"
+vbcv-compare = "vbcv.evaluate:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

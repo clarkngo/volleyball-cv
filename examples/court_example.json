@@ -1,0 +1,10 @@
+{
+  "note": "Synthetic camera: behind the near end line, looking down the court. Replace with the 4 corners clicked on a real frame.",
+  "image_size": [1280, 720],
+  "image_corners_px": {
+    "near_left":  [120, 690],
+    "near_right": [1160, 690],
+    "far_right":  [850, 170],
+    "far_left":   [430, 170]
+  }
+}

@@ -1,0 +1,27 @@
+# Video, frames and model weights stay out of git
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+frames/
+*.pt
+*.pth
+*.onnx
+*.ckpt
+runs/
+outputs/
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.venv/
+venv/
+.env
+
+# OS
+.DS_Store
