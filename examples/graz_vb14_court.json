@@ -1,0 +1,14 @@
+{
+  "image_corners_px": {
+    "near_left": [47.0, 1045.0],
+    "near_right": [2020.0, 1026.0],
+    "center_right": [1465.0, 742.0],
+    "center_left": [356.0, 742.0]
+  },
+  "source": {
+    "video": "graz-arbesbach_2.avi (1920x1080, 25 fps), frame at 2 s",
+    "dataset": "Volleyball Activity Dataset 2014 (VB14), Institute of Computer Graphics and Vision, TU Graz",
+    "url": "https://www.tugraz.at/institute/icg/research/team-bischof/learning-recognition-surveillance/downloads/vb14",
+    "note": "Camera behind the near end line; the far end line is hidden, so the centre-line ends are used. near_right is just off-screen, found by extending the lines. Points are on the inner (blue) edge of the painted lines."
+  }
+}

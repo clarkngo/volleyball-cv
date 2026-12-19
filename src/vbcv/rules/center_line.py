@@ -13,6 +13,11 @@ How this version decides:
 - One call per player per crossing: it re-arms once they come back.
 
 Known limits (good first improvements):
+- Camera position matters most. From behind an end line, one pixel at the net covers about
+  5 cm of floor along the court, and box bottoms wobble by 5-10 px, so calls within ~0.5 m
+  of the line are noise. Judge this rule from a side camera level with the net.
+- Sides come from early positions; an id swapped with an opposing player at the net breaks
+  this. Team from jersey colour would be sturdier.
 - A jumping player's box bottom is in the air, so the floor mapping is wrong. Pose
   keypoints (ankles) and a "feet on floor" check would fix this.
 - Box bottom-centre is between the two feet; pose would give each foot separately.
@@ -34,6 +39,8 @@ class CenterLineFault:
     min_frames: int = 2
     side_frames: int = 5          # frames used to decide which side a player belongs to
     foot_half_length_m: float = FOOT_HALF_LENGTH_M
+    max_past_m: float = 1.0       # farther than this is a tracking error (an id swapped with an
+                                  # opposing player at the net), not a foot fault
     _seen: dict[int, list[str]] = field(default_factory=dict, repr=False)
     _streak: dict[int, int] = field(default_factory=dict, repr=False)
     _called: set[int] = field(default_factory=set, repr=False)
@@ -64,7 +71,7 @@ class CenterLineFault:
             if side is None:
                 continue
             past = (x - CENTER_X_M) if side == "near" else (CENTER_X_M - x)
-            beyond = past > self.limit_m and 0.0 <= y <= WIDTH_M
+            beyond = self.limit_m < past <= self.max_past_m and 0.0 <= y <= WIDTH_M
             if not beyond:
                 self._streak[p.track_id] = 0
                 self._called.discard(p.track_id)

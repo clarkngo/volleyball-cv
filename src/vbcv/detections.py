@@ -42,6 +42,13 @@ class Dets:
     def __len__(self) -> int:
         return len(self.xyxy)
 
+    def __getitem__(self, index) -> "Dets":
+        """Boolean mask or index array, like ``sv.Detections``."""
+        index = np.asarray(index)
+        return Dets(self.xyxy[index], self.confidence[index], self.class_id[index],
+                    None if self.tracker_id is None else self.tracker_id[index],
+                    {k: np.asarray(v)[index] for k, v in self.data.items()})
+
     @classmethod
     def empty(cls) -> "Dets":
         return cls(np.zeros((0, 4)), np.zeros(0), np.zeros(0, dtype=int), None, {"class_name": np.array([], dtype=object)})
