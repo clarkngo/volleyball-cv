@@ -10,6 +10,7 @@
 
     # add a bigger model at full resolution just for the ball, for in/out calls
     vbcv-run --video match.mp4 --court court.json --ball-model ultralytics:yolo11m.pt --ball-imgsz 1920
+    vbcv-run --video match.mp4 --court court.json --ball-model wasb:wasb_volleyball_best.pth.tar
 
 A video run has three steps: detect and track every frame; find where the ball lands
 (vbcv.landing, over the whole clip); run the rules on the result.
@@ -144,9 +145,12 @@ def merge(a: Any, b: Any) -> Any:
         return b
     import supervision as sv
 
+    keys = set(a.data) | set(b.data)
     for d in (a, b):
         if d.tracker_id is None:
             d.tracker_id = np.full(len(d), -1)
+        for k in keys - set(d.data):  # e.g. point-only balls carry "on_floor", YOLO's people don't
+            d.data[k] = np.full(len(d), None, dtype=object)
     return sv.Detections.merge([a, b])
 
 
@@ -277,6 +281,9 @@ def run_video(args: argparse.Namespace, rules: list[Rule], court: Court | None) 
     ball_detector = (load_detector(args.ball_model, conf=args.ball_conf, imgsz=args.ball_imgsz)
                      if args.ball_model else None)
     tracker = make_tracker(args.tracker, fps, activation=args.conf)
+    if args.ball_model and args.ball_model.startswith("wasb:") and args.every > 1:
+        print("warning: WASB looks at 3 consecutive frames; with --every > 1 it sees gaps it wasn't trained on",
+              file=sys.stderr)
     margin = None if args.court_margin < 0 else args.court_margin
 
     # 1. detect and track
@@ -332,7 +339,8 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--every", type=int, default=1, help="use every Nth frame")
     v.add_argument("--court-margin", type=float, default=DEFAULT_COURT_MARGIN_M,
                    help="drop people more than this many metres outside the court lines (negative = keep all)")
-    v.add_argument("--ball-model", help="a second model used only for the ball, e.g. ultralytics:yolo11m.pt")
+    v.add_argument("--ball-model", help="a second model used only for the ball, e.g. ultralytics:yolo11m.pt, "
+                   "or wasb:wasb_volleyball_best.pth.tar (the WASB ball tracker; best from a high camera)")
     v.add_argument("--ball-conf", type=float, default=0.05, help="confidence threshold for --ball-model")
     v.add_argument("--ball-imgsz", type=int, help="input size for --ball-model, e.g. 1920 for 1080p (YOLO only)")
     v.add_argument("--no-landings", action="store_true",

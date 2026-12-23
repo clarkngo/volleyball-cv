@@ -108,6 +108,16 @@ vbcv-run --video videos/rec-gym-corner-cam-2026-10-21-8s.mp4 --seconds 4.6 \
 
 That gives one call: frame 75, **in**, 3.5 m inside the far end line (about 3 minutes on a laptop CPU; the ball model is the slow part). `--no-landings` turns the step off.
 
+**From a high camera, use the WASB ball tracker instead** ([`src/vbcv/wasb.py`](src/vbcv/wasb.py)). It looks at 3 frames at once and runs the whole pipeline about 5× faster than a 1280 px YOLO ball model. It needs WASB-SBDT's code (MIT) and its 6 MB volleyball weights, which aren't in this repo:
+
+```bash
+git clone https://github.com/nttcom/WASB-SBDT && export VBCV_WASB_SRC=$PWD/WASB-SBDT/src
+pip install torch omegaconf      # weights: wasb_volleyball_best.pth.tar, linked in WASB-SBDT's MODEL_ZOO.md
+vbcv-run --video match.mp4 --court court.json --ball-model wasb:wasb_volleyball_best.pth.tar
+```
+
+On our high end-line clip it kept the ball on its path in 74% of frames (YOLO11-m at 1280: 32%) and found 3 of the 5 reference landings (YOLO: 2), at 7.5 frames/s for the whole pipeline against 1.5. From low or corner cameras it misses most of the ball: keep YOLO there. WASB gives the ball's centre, so the touch point assumes a ball radius (`radius_px`, 8 px at 1080p by default).
+
 On its own, [`src/vbcv/landing.py`](src/vbcv/landing.py) finds bounces from any per-frame ball detections. It joins them into a path, ignores balls that sit still, and takes the touch point where a line through the falling points meets a line through the rising ones (the tennis "Cyclops" idea).
 
 ```python
@@ -155,7 +165,7 @@ Picture size matters more than model size: at 640 px every model misses most of 
 
 Against hand-labelled ball positions (4 TV sequences from the Volleyball Dataset, `bench/score_ball_labels.py`), the best YOLO model finds the ball in only 48% of frames, so the scores above, which come from agreement between models, are too high.
 
-`bench/run_wasb.py` runs the WASB ball tracker (a 3-frame heat-map network) on a Mac. From a high camera it finds the ball as often as the best YOLO at about 33 frames/s, 8× faster than YOLO11-m at 1280; from low or corner cameras it misses most of the ball.
+`bench/run_wasb.py` scores the WASB ball tracker (a 3-frame heat-map network) on a Mac. From a high camera it finds the ball as often as the best YOLO at about 33 frames/s, 8× faster than YOLO11-m at 1280; from low or corner cameras it misses most of the ball.
 
 ## Write a rule
 

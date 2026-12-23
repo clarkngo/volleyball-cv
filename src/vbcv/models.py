@@ -122,6 +122,14 @@ def _transformers(variant: str, conf: float = 0.5, **_: Any) -> Detector:
     return detect
 
 
+@register("wasb", licence="MIT (WASB-SBDT code and weights)", variants="path to wasb_volleyball_best.pth.tar")
+def _wasb(variant: str, **kw: Any) -> Detector:
+    """Ball only, 3 frames at a time. Needs WASB-SBDT's code: see vbcv.wasb."""
+    from vbcv.wasb import _loader
+
+    return _loader(variant, **kw)
+
+
 # ---------------------------------------------------------------- stand-ins (no install needed)
 
 @register("replay", licence="n/a (labels)", variants="path to a labels CSV")
