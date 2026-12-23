@@ -153,6 +153,8 @@ The real-model loaders are written but **not yet run** in this repo; the stand-i
 
 Picture size matters more than model size: at 640 px every model misses most of the ball and many far players. Full tables and caveats are on the [progress page](https://clarkngo.github.io/volleyball-cv/#models).
 
+Against hand-labelled ball positions (4 TV sequences from the Volleyball Dataset, `bench/score_ball_labels.py`), the best YOLO model finds the ball in only 48% of frames, so the scores above, which come from agreement between models, are too high.
+
 ## Write a rule
 
 1. Copy [`rules/_template.py`](src/vbcv/rules/_template.py) to `rules/<your_rule>.py`.
