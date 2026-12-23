@@ -155,6 +155,8 @@ Picture size matters more than model size: at 640 px every model misses most of 
 
 Against hand-labelled ball positions (4 TV sequences from the Volleyball Dataset, `bench/score_ball_labels.py`), the best YOLO model finds the ball in only 48% of frames, so the scores above, which come from agreement between models, are too high.
 
+`bench/run_wasb.py` runs the WASB ball tracker (a 3-frame heat-map network) on a Mac. From a high camera it finds the ball as often as the best YOLO at about 33 frames/s, 8× faster than YOLO11-m at 1280; from low or corner cameras it misses most of the ball.
+
 ## Write a rule
 
 1. Copy [`rules/_template.py`](src/vbcv/rules/_template.py) to `rules/<your_rule>.py`.
