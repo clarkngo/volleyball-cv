@@ -296,7 +296,8 @@ def run_video(args: argparse.Namespace, rules: list[Rule], court: Court | None) 
     # 2. ball landings (needs the whole clip: a bounce shows only once the ball goes back up)
     if not args.no_landings:
         states, found = mark_landings(states, court, every=args.every)
-        print(f"{len(found)} ball landings found", file=sys.stderr)
+        touches = sum("player_touch_px" in s.extra for s in states)
+        print(f"{len(found)} ball landings found ({touches} player touches skipped)", file=sys.stderr)
 
     # 3. rules
     for r in rules:

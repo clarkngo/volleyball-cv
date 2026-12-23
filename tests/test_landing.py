@@ -122,3 +122,48 @@ def test_video_run_gives_an_in_out_call(tmp_path):
     rows = list(csv.DictReader(open(calls)))
     assert [(r["frame"], r["verdict"]) for r in rows] == [("10", "in")]
     assert float(rows[0]["ball_x_m"]) == pytest.approx(16.0, abs=0.1)
+
+
+def _with_player(states, box, frames=range(8, 13)):
+    from dataclasses import replace
+
+    from vbcv.state import Player
+
+    p = Player(track_id=1, box_px=box, feet_px=((box[0] + box[2]) / 2, box[3]), feet_m=None)
+    return [replace(s, players=(p,)) if s.frame in frames else s for s in states]
+
+
+def test_turn_at_a_players_body_is_a_touch_not_a_landing():
+    from pathlib import Path
+
+    from vbcv.court import Court
+    from vbcv.landing import mark_landings
+
+    court = Court.from_json(Path(__file__).parent.parent / "examples" / "court_example.json")
+    tx, ty = court.to_image((13.0, 4.5))
+    # the ball turns at chest height of a player standing there (feet 100 px lower)
+    states, found = mark_landings(_with_player(_states_with_bounce(court), (tx - 30, ty - 120, tx + 30, ty + 100)), court)
+    assert found == []
+    assert not any(s.ball is not None and s.ball.on_floor for s in states)
+    assert [s.frame for s in states if "player_touch_px" in s.extra] == [10]
+    # unless told not to skip
+    _, found = mark_landings(_with_player(_states_with_bounce(court), (tx - 30, ty - 120, tx + 30, ty + 100)),
+                             court, skip_touches=False)
+    assert len(found) == 1
+
+
+def test_ball_landing_at_a_players_feet_still_counts():
+    from pathlib import Path
+
+    from vbcv.court import Court
+    from vbcv.landing import mark_landings
+
+    court = Court.from_json(Path(__file__).parent.parent / "examples" / "court_example.json")
+    tx, ty = court.to_image((13.0, 4.5))
+    feet = (tx - 30, ty - 200, tx + 30, ty + 5)            # ball lands by the feet: bottom of the box
+    far = (tx + 200, ty - 200, tx + 260, ty)               # a player nowhere near
+    assert len(mark_landings(_with_player(_states_with_bounce(court), feet), court)[1]) == 1
+    assert len(mark_landings(_with_player(_states_with_bounce(court), far), court)[1]) == 1
+    # a player there only long before the bounce doesn't count
+    assert len(mark_landings(_with_player(_states_with_bounce(court), (tx - 30, ty - 120, tx + 30, ty + 100),
+                                          frames=range(0, 4)), court)[1]) == 1

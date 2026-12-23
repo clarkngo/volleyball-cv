@@ -116,7 +116,9 @@ pip install torch omegaconf      # weights: wasb_volleyball_best.pth.tar, linked
 vbcv-run --video match.mp4 --court court.json --ball-model wasb:wasb_volleyball_best.pth.tar
 ```
 
-On our high end-line clip it kept the ball on its path in 74% of frames (YOLO11-m at 1280: 32%) and found 3 of the 5 reference turn points (YOLO: 2). Checked by eye, only 2 of its 7 turn points there are floor bounces: the rest are players touching the ball, which the landing finder can't yet tell apart, at 7.5 frames/s for the whole pipeline against 1.5. From low or corner cameras it misses most of the ball: keep YOLO there. WASB gives the ball's centre, so the touch point assumes a ball radius (`radius_px`, 8 px at 1080p by default).
+On our high end-line clip it kept the ball on its path in 74% of frames (YOLO11-m at 1280: 32%) and found 3 of the 5 reference turn points (YOLO: 2). Checked by eye, only 2 of its 7 turn points there are floor bounces: the rest are players touching the ball, which the landing finder now skips (below), at 7.5 frames/s for the whole pipeline against 1.5. From low or corner cameras it misses most of the ball: keep YOLO there. WASB gives the ball's centre, so the touch point assumes a ball radius (`radius_px`, 8 px at 1080p by default).
+
+**Player touches are not landings.** A set, a pass or a block also turns the ball from falling to rising. When the turn point is inside a player's box and above their feet (the bottom 20% of the box), `mark_landings` treats it as a touch: it isn't judged, and it's recorded on that frame as `extra["player_touch_px"]`. A ball landing next to someone's feet still counts. On our high end-line and sand clips this skipped all 8 touches and kept all 3 floor bounces. `skip_touches=False` turns it off.
 
 On its own, [`src/vbcv/landing.py`](src/vbcv/landing.py) finds bounces from any per-frame ball detections. It joins them into a path, ignores balls that sit still, and takes the touch point where a line through the falling points meets a line through the rising ones (the tennis "Cyclops" idea).
 
