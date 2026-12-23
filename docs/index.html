@@ -84,7 +84,18 @@ footer p{max-width:none}
 .res{font-size:15px;margin:0}
 table.num td:nth-child(n+3),table.num th:nth-child(n+3){text-align:right}
 table.map td{font-size:15px}
+table.guide td:first-child{min-width:9em}
+table.guide td:first-child,table.guide th:first-child{padding-left:10px}
+@media(max-width:760px){table.guide tr.pick{padding-left:10px}table.guide td:first-child{min-width:0}}
 table.num td:first-child{white-space:nowrap}
+table.num td:first-child,table.num th:first-child{padding-left:10px}
+tr.pick td,td.pick{background:color-mix(in srgb,var(--orange) 14%,transparent)}
+tr.pick td:first-child{box-shadow:inset 4px 0 0 var(--orange)}
+td.pick{font-weight:700;box-shadow:inset 0 -3px 0 var(--orange)}
+.pk{display:inline-block;font-size:12px;font-weight:700;line-height:1.5;color:#fff;background:var(--orange);border-radius:999px;padding:0 8px;margin-left:6px;vertical-align:1px}
+.pk.alt{background:transparent;color:var(--orange);box-shadow:inset 0 0 0 1.5px var(--orange)}
+.key{font-size:14px;color:var(--mute);margin:10px 0 0}
+.key i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px;background:color-mix(in srgb,var(--orange) 30%,transparent);box-shadow:inset 3px 0 0 var(--orange)}
 #models figure img{width:100%;height:auto;border-radius:10px;border:1px solid var(--rule);display:block}
 .flow code{overflow-wrap:anywhere}
 @media(max-width:760px){table.map,table.map tbody,table.map tr,table.map td{display:block}table.map thead{display:none}
@@ -105,6 +116,7 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
   <div class="links">
     <a href="https://github.com/clarkngo/volleyball-cv">Code on GitHub</a>
     <a href="#models">Which model for which rule</a>
+    <a href="#model-guide">Every model we tried</a>
     <a href="https://github.com/clarkngo/volleyball-cv#run-on-a-video">How to run it</a>
     <a href="https://clarkngo.github.io/volleyball-cv-lab/">Research notes</a>
   </div>
@@ -199,6 +211,8 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
   </table>
   </div>
 
+  <p class="key"><i></i>In the tables below, orange rows and cells are the models we pick; an outlined label marks a close alternative.</p>
+
   <div class="two" style="margin-top:28px">
     <div>
       <h3>What we learned</h3>
@@ -232,9 +246,9 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
     <table class="num">
       <thead><tr><th>Model</th><th>Size (px)</th><th>Ball found</th><th>Top guess is the ball</th><th>Wrong balls / frame</th></tr></thead>
       <tbody>
-          <tr><td>YOLO11-s</td><td>1280</td><td>48%</td><td>37%</td><td>1.1</td></tr>
+          <tr><td>YOLO11-s <span class="pk alt">highest</span></td><td>1280</td><td>48%</td><td>37%</td><td>1.1</td></tr>
           <tr><td>YOLO26-m</td><td>1280</td><td>42%</td><td>31%</td><td>1.1</td></tr>
-          <tr><td>YOLO11-m</td><td>1280</td><td>39%</td><td>28%</td><td>1.0</td></tr>
+          <tr class="pick"><td>YOLO11-m <span class="pk">our ball pick</span></td><td>1280</td><td>39%</td><td>28%</td><td>1.0</td></tr>
           <tr><td>YOLO26-m</td><td>640</td><td>37%</td><td>36%</td><td>0.2</td></tr>
           <tr><td>YOLO26-n</td><td>1280</td><td>37%</td><td>33%</td><td>0.6</td></tr>
           <tr><td>YOLO11-l</td><td>1280</td><td>36%</td><td>25%</td><td>1.3</td></tr>
@@ -274,10 +288,10 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
   <table class="num">
     <thead><tr><th>Clip</th><th>Camera</th><th>WASB</th><th>YOLO11-m at 1280</th><th>Best YOLO</th></tr></thead>
     <tbody>
-      <tr><td>A</td><td>High, behind end line</td><td><b>76%</b></td><td>70%</td><td>78% (YOLO11-x)</td></tr>
-      <tr><td>C</td><td>Sand</td><td><b>91%</b></td><td>89%</td><td>96% (YOLO11-s)</td></tr>
-      <tr><td>B</td><td>Low, behind end line</td><td>35%</td><td>80%</td><td>80% (YOLO11-m)</td></tr>
-      <tr><td>D</td><td>Corner, beside the net</td><td>3%</td><td>81%</td><td>86% (YOLO11-l)</td></tr>
+      <tr><td>A</td><td>High, behind end line</td><td class="pick">76% · pick</td><td>70%</td><td>78% (YOLO11-x)</td></tr>
+      <tr><td>C</td><td>Sand</td><td class="pick">91% · pick</td><td>89%</td><td>96% (YOLO11-s)</td></tr>
+      <tr><td>B</td><td>Low, behind end line</td><td>35%</td><td class="pick">80% · pick</td><td>80% (YOLO11-m)</td></tr>
+      <tr><td>D</td><td>Corner, beside the net</td><td>3%</td><td class="pick">81% · pick</td><td>86% (YOLO11-l)</td></tr>
       <tr><td>All</td><td>Frames per second</td><td><b>about 33</b></td><td>about 4</td><td>2–4</td></tr>
     </tbody>
   </table>
@@ -287,9 +301,9 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
   <table class="num">
     <thead><tr><th>Clip</th><th>Ball model</th><th>Whole pipeline, frames/s</th><th>Chosen ball on its path</th><th>Reference landings found</th></tr></thead>
     <tbody>
-      <tr><td>A</td><td>WASB</td><td><b>7.5</b></td><td><b>74%</b></td><td><b>3 of 5</b> (+3 player touches)</td></tr>
+      <tr class="pick"><td>A</td><td>WASB <span class="pk">pick</span></td><td><b>7.5</b></td><td><b>74%</b></td><td><b>3 of 5</b> (+3 player touches)</td></tr>
       <tr><td>A</td><td>YOLO11-m at 1280</td><td>1.5</td><td>32%</td><td>2 of 5</td></tr>
-      <tr><td>C</td><td>WASB</td><td><b>8.3</b></td><td><b>80%</b></td><td>4 of 4</td></tr>
+      <tr class="pick"><td>C</td><td>WASB <span class="pk">pick</span></td><td><b>8.3</b></td><td><b>80%</b></td><td>4 of 4</td></tr>
       <tr><td>C</td><td>YOLO11-m at 1280</td><td>1.4</td><td>70%</td><td>4 of 4</td></tr>
     </tbody>
   </table>
@@ -306,7 +320,7 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
           <tr><td>YOLO11-l</td><td>640</td><td>11</td><td>94%</td><td>64%</td><td>42%</td><td>83%</td><td>6 / 16</td></tr>
           <tr><td>YOLO11-l</td><td>1280</td><td>4</td><td>100%</td><td>99%</td><td>76%</td><td>91%</td><td>12 / 16</td></tr>
           <tr><td>YOLO11-m</td><td>640</td><td>12</td><td>94%</td><td>44%</td><td>37%</td><td>85%</td><td>7 / 16</td></tr>
-          <tr><td>YOLO11-m</td><td>1280</td><td>4</td><td>99%</td><td>95%</td><td>77%</td><td>89%</td><td>11 / 16</td></tr>
+          <tr class="pick"><td>YOLO11-m <span class="pk">ball</span></td><td>1280</td><td>4</td><td>99%</td><td>95%</td><td>77%</td><td>89%</td><td>11 / 16</td></tr>
           <tr><td>YOLO11-n</td><td>640</td><td>69</td><td>83%</td><td>11%</td><td>10%</td><td>74%</td><td>1 / 16</td></tr>
           <tr><td>YOLO11-n</td><td>1280</td><td>22</td><td>92%</td><td>59%</td><td>46%</td><td>88%</td><td>7 / 16</td></tr>
           <tr><td>YOLO11-s</td><td>640</td><td>25</td><td>91%</td><td>29%</td><td>31%</td><td>81%</td><td>5 / 16</td></tr>
@@ -314,11 +328,11 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
           <tr><td>YOLO11-x</td><td>640</td><td>6</td><td>96%</td><td>65%</td><td>45%</td><td>85%</td><td>7 / 16</td></tr>
           <tr><td>YOLO11-x</td><td>1280</td><td>3</td><td>99%</td><td>96%</td><td>78%</td><td>92%</td><td>11 / 16</td></tr>
           <tr><td>YOLO26-m</td><td>640</td><td>28</td><td>95%</td><td>64%</td><td>54%</td><td>92%</td><td>5 / 16</td></tr>
-          <tr><td>YOLO26-m</td><td>1280</td><td>9</td><td>99%</td><td>97%</td><td>74%</td><td>96%</td><td>9 / 16</td></tr>
+          <tr class="pick"><td>YOLO26-m <span class="pk">players</span></td><td>1280</td><td>9</td><td>99%</td><td>97%</td><td>74%</td><td>96%</td><td>9 / 16</td></tr>
           <tr><td>YOLO26-n</td><td>640</td><td>67</td><td>83%</td><td>12%</td><td>17%</td><td>83%</td><td>3 / 16</td></tr>
           <tr><td>YOLO26-n</td><td>1280</td><td>42</td><td>93%</td><td>55%</td><td>47%</td><td>90%</td><td>5 / 16</td></tr>
           <tr><td>YOLO26-s</td><td>640</td><td>56</td><td>92%</td><td>45%</td><td>36%</td><td>88%</td><td>5 / 16</td></tr>
-          <tr><td>YOLO26-s</td><td>1280</td><td>20</td><td>97%</td><td>78%</td><td>66%</td><td>96%</td><td>7 / 16</td></tr>
+          <tr><td>YOLO26-s <span class="pk alt">faster players</span></td><td>1280</td><td>20</td><td>97%</td><td>78%</td><td>66%</td><td>96%</td><td>7 / 16</td></tr>
     </tbody>
   </table>
   </div>
@@ -334,12 +348,54 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
           <tr><td>YOLO11-n pose</td><td>640</td><td>72</td><td>52%</td><td>0%</td><td>98%</td><td>76%</td><td>72%</td></tr>
           <tr><td>YOLO11-n pose</td><td>1280</td><td>41</td><td>85%</td><td>11%</td><td>96%</td><td>72%</td><td>69%</td></tr>
           <tr><td>YOLO11-s pose</td><td>640</td><td>54</td><td>68%</td><td>0%</td><td>98%</td><td>66%</td><td>71%</td></tr>
-          <tr><td>YOLO11-s pose</td><td>1280</td><td>19</td><td>87%</td><td>11%</td><td>96%</td><td>68%</td><td>71%</td></tr>
+          <tr class="pick"><td>YOLO11-s pose <span class="pk">feet &amp; arms</span></td><td>1280</td><td>19</td><td>87%</td><td>11%</td><td>96%</td><td>68%</td><td>71%</td></tr>
     </tbody>
   </table>
   </div>
 
   <p class="res" style="margin-top:14px"><b>How it was scored, and its limits:</b> no hand labels for our clips (the ball check against hand labels is above). A person counts if 2 of the 3 biggest models (YOLO11-l, YOLO11-x, YOLO26-m at 1280) find them, so those three look better than they are. The ball reference joins every model's ball detections into moving paths; we checked the paths by eye, and in clip B a few short pieces in a crowd are wrong. Speeds vary about ±30% between runs. To rerun: <code>bench/run_models.py</code> and <code>bench/score_models.py</code>.</p>
+</div>
+</section>
+
+<section class="band" id="model-guide">
+<div class="in">
+  <h2>Every model we tried: what it's good at, and its limits</h2>
+  <p class="sub">11 YOLO models from Ultralytics and one dedicated ball tracker, all run on our own clips. Speeds are on a MacBook's M2 GPU. Orange rows are the ones we pick.</p>
+  <div class="tablewrap">
+  <table class="map guide">
+    <thead><tr><th>Model</th><th>What it is</th><th>Good at</th><th>Limits</th></tr></thead>
+    <tbody>
+      <tr><td><b>YOLO11-n</b></td><td data-l="What it is">Smallest general detector (the runner's default)</td><td data-l="Good at">Fastest: about 69 frames/s at 640, 22 at 1280. Fine for near players and quick trials.</td><td data-l="Limits">Misses most of the ball (10% at 640, 12–30% on hand labels) and most far players (11% at 640). Too small for any rule.</td></tr>
+      <tr><td><b>YOLO11-s</b></td><td data-l="What it is">Small general detector</td><td data-l="Good at">Highest ball score on hand labels (48% at 1280) and on sand (96%). About 8 frames/s at 1280.</td><td data-l="Limits">Finds 71% of far players. More wrong balls at 1280 (about 1 per frame). Its hand-label lead is on only 4 sequences.</td></tr>
+      <tr class="pick"><td><b>YOLO11-m</b> <span class="pk">ball</span></td><td data-l="What it is">Medium general detector</td><td data-l="Good at"><b>Our ball pick.</b> Most ball at 1280 on the low end-line clip (80%) and 11 of 16 turn points; 99% of players, 95% of far ones.</td><td data-l="Limits">Slow: about 4 frames/s at 1280, 1.5 for the whole pipeline. Only 39% of the ball on hand labels; the runner keeps the right ball in just 32% of frames on clip A.</td></tr>
+      <tr><td><b>YOLO11-l</b></td><td data-l="What it is">Large general detector</td><td data-l="Good at">Most turn points of any model (12 of 16); 100% of players.</td><td data-l="Limits">No better than YOLO11-m for the ball, and as slow. It is one of the three models the people reference is built from, so its people scores are flattered.</td></tr>
+      <tr><td><b>YOLO11-x</b></td><td data-l="What it is">Largest general detector</td><td data-l="Good at">Ball found most often on our indoor clips by agreement (78%).</td><td data-l="Limits">Slowest (about 3 frames/s at 1280). Only 32% on hand labels. Also flattered by the people reference.</td></tr>
+      <tr><td><b>YOLO26-n</b></td><td data-l="What it is">Newest small detector</td><td data-l="Good at">Fast even at 1280 (about 42 frames/s), with 93% of players.</td><td data-l="Limits">Finds about half the far players (55%) and under half the ball.</td></tr>
+      <tr><td><b>YOLO26-s</b></td><td data-l="What it is">Small newest detector</td><td data-l="Good at"><b>Faster option for players:</b> 97% of players, 78% of far ones, at about 20 frames/s at 1280.</td><td data-l="Limits">Ball no better at 1280 than at 640 on hand labels (32%). Not enough for far-side feet.</td></tr>
+      <tr class="pick"><td><b>YOLO26-m</b> <span class="pk">players</span></td><td data-l="What it is">Medium newest detector</td><td data-l="Good at"><b>Our players pick.</b> 99% of players and 97% of far players at 1280, about 2× faster than YOLO11-m at the same accuracy. At 640, fewest wrong balls.</td><td data-l="Limits">About 9 frames/s at 1280: not real time. Flattered by the people reference it helps build.</td></tr>
+      <tr class="pick"><td><b>YOLO11 pose (n, s, m)</b> <span class="pk">feet &amp; arms</span></td><td data-l="What it is">Finds 17 body points per player: ankles, wrists, knees…</td><td data-l="Good at"><b>YOLO11-s pose at 1280 is our pick for feet and arms.</b> Both ankles confident for 96–98% of the players they find; both wrists for 61–76%.</td><td data-l="Limits">Find almost no far players (0–11%). On sand the feet sink in, so ankles are confident only about 70% of the time. Actions (set, spike, block) not scored yet.</td></tr>
+      <tr class="pick"><td><b>WASB</b> <span class="pk">high cameras</span></td><td data-l="What it is">Ball-only tracker: 3 frames in, a heat map of the ball out</td><td data-l="Good at"><b>Our pick from high cameras.</b> About 33 frames/s in batch, 7.5 for the whole pipeline (5× YOLO11-m). As accurate as the best YOLO from a high end-line camera (76%) and on sand (91%); follows the ball's arcs.</td><td data-l="Limits">Learned only from TV footage: 35% from a low camera, 3% from the corner. Gives the ball's centre, not its size, so landings assume a ball radius. Needs outside code and weights. Its hand-label score doesn't count (trained on that data).</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="two" style="margin-top:22px">
+    <div>
+      <h3>For every YOLO model</h3>
+      <ul class="gap">
+        <li><b>Use 1280 px, not the default 640,</b> for anything about the ball or far players: it roughly doubles what they find.</li>
+        <li><b>All of them see one frame at a time,</b> so a blurred or hidden ball is lost. Against hand labels none finds the ball in half the frames.</li>
+        <li><b>Licence: AGPL-3.0</b> (Ultralytics). It stays an optional install, so our own code stays MIT.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Not tested yet</h3>
+      <ul class="gap">
+        <li><b>RF-DETR</b> (Roboflow, Apache-2.0): the runner can already load it (<code>rfdetr:nano</code>…). A licence-friendly alternative to YOLO for players.</li>
+        <li><b>TrackNetV3</b> with its beach-volleyball fine-tune: another multi-frame ball tracker, to compare with WASB.</li>
+        <li><b>Retraining WASB on our own footage,</b> so it works from low and corner cameras.</li>
+      </ul>
+    </div>
+  </div>
 </div>
 </section>
 
@@ -537,6 +593,7 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
   <div>
     <h2>Progress log</h2>
     <ol class="log" reversed>
+      <li><time datetime="2026-12-23">23 Dec 2026</time><h3>Model picks marked; every model described</h3><p>The models we pick are highlighted in each model table, and a new section says what each model we tried is good at and its limits.</p></li>
       <li><time datetime="2026-12-23">23 Dec 2026</time><h3>Landings skip player touches</h3><p>A turn in the ball's path at a player's body is now a touch, not a landing. On clips A and C all 8 touches are skipped and all 3 floor bounces kept; the corner-clip call (frame 75, in) is unchanged.</p></li>
       <li><time datetime="2026-12-23">23 Dec 2026</time><h3>WASB's landings checked by eye</h3><p>On clip A, 2 of its 7 turn points are floor bounces; the other 5, including its 3 extras, are players touching the ball. The landing finder needs to tell them apart.</p></li>
       <li><time datetime="2026-12-23">23 Dec 2026</time><h3>WASB wired in as a ball model</h3><p><code>--ball-model wasb:…</code>. On the high end-line clip the whole pipeline runs at 7.5 frames/s against 1.5 with YOLO11-m at 1280, and finds 3 of 5 landings against 2.</p></li>
