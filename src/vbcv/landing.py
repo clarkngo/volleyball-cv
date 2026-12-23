@@ -12,6 +12,10 @@ Two steps:
 
 The touch point is the bottom of the ball's box (where a ball meets the floor), so it can
 be mapped onto the court with :meth:`vbcv.court.Court.to_court`.
+
+A turn in the ball's path is also what a set, a pass or a block looks like. With player
+boxes, :func:`player_touch` sorts those out: a turn inside a player's box, above their
+feet, is a player touch, not the floor.
 """
 
 from __future__ import annotations
@@ -115,8 +119,26 @@ def bounces(points: Iterable[BallPoint], max_gap: int = 4, **kw) -> list[Bounce]
     return [b for path in link_track(points, max_gap=max_gap) for b in find_bounces(path, **kw)]
 
 
+def player_touch(b: Bounce, states: list["FrameState"], window: int = 2, feet_share: float = 0.2,
+                 margin_share: float = 0.1) -> bool:
+    """True if the turn point is at a player's body: inside a player's box (widened by
+    ``margin_share`` of its width) in any frame within ``window`` of the turn, and above
+    the bottom ``feet_share`` of the box. A ball on the floor next to someone's feet is at
+    the bottom of their box, so it still counts as a landing."""
+    x, y = b.touch_px
+    for s in states:
+        if abs(s.frame - b.frame) > window:
+            continue
+        for p in s.players:
+            x1, y1, x2, y2 = p.box_px
+            m = margin_share * (x2 - x1)
+            if x1 - m <= x <= x2 + m and y1 - m <= y <= y2 - feet_share * (y2 - y1):
+                return True
+    return False
+
+
 def mark_landings(states: list["FrameState"], court: "Court | None" = None,
-                  every: int = 1) -> tuple[list["FrameState"], list[Bounce]]:
+                  every: int = 1, skip_touches: bool = True) -> tuple[list["FrameState"], list[Bounce]]:
     """Find bounces in a whole clip and mark them on its frame states.
 
     Reads every frame's ``ball_candidates``; on the frame nearest each bounce, sets the
@@ -126,6 +148,10 @@ def mark_landings(states: list["FrameState"], court: "Court | None" = None,
 
     Needs the whole clip first (a bounce is only clear once the ball goes back up), so a
     video run detects everything, then marks landings, then runs the rules.
+
+    ``skip_touches``: turns at a player's body (:func:`player_touch`) are not landings.
+    They are recorded on their frame as ``extra["player_touch_px"]`` instead, and left
+    out of the returned list.
     """
     from vbcv.state import Ball
 
@@ -135,10 +161,15 @@ def mark_landings(states: list["FrameState"], court: "Court | None" = None,
     if not out:
         return out, found
     frames = np.array([s.frame for s in out])
+    landings = []
     for b in found:
         i = int(np.argmin(np.abs(frames - b.frame)))
+        if skip_touches and player_touch(b, out, window=2 * every):
+            out[i] = replace(out[i], extra={**out[i].extra, "player_touch_px": b.touch_px})
+            continue
+        landings.append(b)
         old = out[i].ball
         ball = Ball(center_px=b.touch_px, score=old.score if old else 1.0, on_floor=True,
                     court_m=court.to_court(b.touch_px) if court else None)
         out[i] = replace(out[i], ball=ball, extra={**out[i].extra, "landing_px": b.touch_px})
-    return out, found
+    return out, landings
