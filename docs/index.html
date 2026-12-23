@@ -82,6 +82,13 @@ footer p{max-width:none}
 .flow .st{align-self:flex-start;margin-top:auto}
 .flow li.rule{border:2px solid var(--orange)}
 .res{font-size:15px;margin:0}
+table.num td:nth-child(n+3),table.num th:nth-child(n+3){text-align:right}
+table.map td{font-size:15px}
+#models figure img{width:100%;height:auto;border-radius:10px;border:1px solid var(--rule);display:block}
+.flow code{overflow-wrap:anywhere}
+@media(max-width:760px){table.map,table.map tbody,table.map tr,table.map td{display:block}table.map thead{display:none}
+table.map tr{padding:12px 0;border-bottom:1px solid var(--rule)}table.map td{border:0;padding:3px 0}
+table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var(--mute)}}
 @media(max-width:900px){.pipe,.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.finding{grid-template-columns:minmax(0,1fr)}
 .flow{grid-auto-flow:row;grid-auto-columns:auto;gap:22px}.flow li::after{content:"\2193";right:auto;left:50%;top:auto;bottom:-23px;transform:translateX(-50%)}}
 @media(max-width:560px){.pipe,.figs,.two{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(0,1fr) 4.5em}.bar i{grid-column:1/-1;grid-row:2}}
@@ -93,9 +100,10 @@ footer p{max-width:none}
 <div class="in">
   <h1>Volleyball CV: progress and findings</h1>
   <p class="lead">Our code now runs on real video: any detection model finds the players, maps where they stand onto the court in metres, finds where the ball touches the floor, and checks volleyball rules. Two lessons so far: <b>where the camera stands decides which rules we can judge</b>, and <b>an in/out call is only as good as knowing exactly where the court lines are.</b></p>
-  <p class="meta">Updated 18 December 2026 · tested on a league match (TU Graz) and on our own recreational footage · no GPU used</p>
+  <p class="meta">Updated 22 December 2026 · tested on a league match (TU Graz) and on our own recreational footage from 4 camera spots · laptop only (model tests on an Apple M2 GPU)</p>
   <div class="links">
     <a href="https://github.com/clarkngo/volleyball-cv">Code on GitHub</a>
+    <a href="#models">Which model for which rule</a>
     <a href="https://github.com/clarkngo/volleyball-cv#run-on-a-video">How to run it</a>
     <a href="https://clarkngo.github.io/volleyball-cv-lab/">Research notes</a>
   </div>
@@ -143,7 +151,7 @@ footer p{max-width:none}
     <h3>Where did the ball land, and is that inside the lines?</h3>
     <ol class="flow">
       <li><b>Video</b><p>Every frame of the clip.</p><code>runner.py</code><span class="st ok">Works</span></li>
-      <li><b>Detect the ball</b><p>A second model used only for the ball: YOLO11 medium on the full 1920 px picture, low threshold.</p><code>--ball-model</code><span class="st part">A candidate in 96% of frames; 0.8 frames/s</span></li>
+      <li><b>Detect the ball</b><p>A second model used only for the ball. Model map: YOLO11-m at 1280 px or more; YOLO26-m for speed.</p><code>--ball-model</code><span class="st part">A candidate in 96% of frames; 0.8 frames/s</span></li>
       <li><b>Join into a path</b><p>Keep the candidate nearest the last position; ignore balls that sit still (spares in bags).</p><code>landing.py</code><span class="st ok">Works</span></li>
       <li><b>Find the bounce</b><p>Where the line of the falling ball meets the line of the rising ball (the tennis "Cyclops" idea).</p><code>landing.py</code><span class="st ok">Found frame 75</span></li>
       <li><b>Touch point to metres</b><p>The court file turns the touch pixel into court metres.</p><code>court.py</code><span class="st part">About 14 cm per pixel far away</span></li>
@@ -157,14 +165,98 @@ footer p{max-width:none}
     <h3>Did a player's foot cross fully past the centre line?</h3>
     <ol class="flow">
       <li><b>Video</b><p>Every frame of the clip.</p><code>runner.py</code><span class="st ok">Works</span></li>
-      <li><b>Detect people</b><p>Any model by name; the smallest YOLO by default.</p><code>models.py</code><span class="st ok">9–10 people per frame</span></li>
+      <li><b>Detect people</b><p>Any model by name. Model map: YOLO26-m at 1280 finds 97% of far players; the default nano at 640 finds 11%.</p><code>models.py</code><span class="st part">Default model too small</span></li>
       <li><b>Track people</b><p>Each player keeps one id across frames (ByteTrack).</p><code>runner.py</code><span class="st part">Ids break in crowds</span></li>
+      <li><b>Feet (option)</b><p>A pose model gives ankle points instead of the box bottom, for near players.</p><code>YOLO11-s pose</code><span class="st todo">Tested, not wired in</span></li>
       <li><b>Feet to metres</b><p>Bottom-centre of each box, mapped with the court file. People more than 1 m off court are dropped.</p><code>build.py</code><span class="st ok">Works</span></li>
       <li><b>Which side?</b><p>A player's side is set from their first 5 frames.</p><code>rules/center_line.py</code><span class="st part">Wrong after id swaps</span></li>
       <li class="rule"><b>Call</b><p>Fault if a foot is more than 15.5 cm past the line for 2+ frames. Jumps over 1 m are treated as id swaps.</p><code>rules/center_line.py</code><span class="st no">False faults</span></li>
     </ol>
     <p class="res"><b>Tested on the league match and our clip:</b> 8 false faults in 8 s on the league match and 7 in 4.6 s on our clip. From behind the end line or from a corner, feet at the net are hidden or too coarse (5.5 cm per pixel at best). This rule needs a camera at the side of the net.</p>
   </div>
+</div>
+</section>
+
+<section class="band" id="models">
+<div class="in">
+  <h2>Which YOLO model for which rule</h2>
+  <p class="sub">We ran 8 YOLO detection models and 3 YOLO pose models, each at two picture sizes (640 and 1280 px), on every frame of 4 clips filmed from 4 different spots. 88 runs, 888 frames each pass, on a MacBook's M2 GPU.</p>
+
+  <div class="tablewrap">
+  <table class="map">
+    <thead><tr><th>Rule or action</th><th>What the model has to see</th><th>Use</th><th>Faster option</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td><b>Ball in or out</b><br><span class="st ok">Tested rule</span></td><td data-l="What it needs">The ball, every frame, to find where it lands</td><td data-l="Use"><b>YOLO11-m at 1280</b> (as the ball model)</td><td data-l="Faster option">YOLO26-m at 1280: 2× faster</td><td data-l="Why">Finds the ball in 77% of frames and 11 of 16 landings and low touches. The smallest model at 640 finds 10% and 1 of 16.</td></tr>
+      <tr><td><b>Centre line</b><br><span class="st ok">Tested rule</span></td><td data-l="What it needs">Feet of players at the net, both teams</td><td data-l="Use"><b>YOLO26-m at 1280</b> for players + <b>YOLO11-s pose at 1280</b> for ankles</td><td data-l="Faster option">YOLO26-s at 1280 for players</td><td data-l="Why">Players found 99%, far players 97%. Pose ankles are confident for 96% of the players they find, but pose models find only about 10% of far players, so far-side feet still need a camera at the net.</td></tr>
+      <tr><td><b>Player positions and rotation</b><br><span class="st todo">New rule to build</span></td><td data-l="What it needs">All 12 players, including the far team</td><td data-l="Use"><b>YOLO26-m at 1280</b></td><td data-l="Faster option">YOLO26-s at 1280 (20 frames/s)</td><td data-l="Why">99% of players, 97% of far players. At 640, every model misses a third or more of far players.</td></tr>
+      <tr><td><b>Service foot fault</b><br><span class="st todo">New rule to build</span></td><td data-l="What it needs">The server's feet on the end line, near the camera</td><td data-l="Use"><b>YOLO11-s pose at 1280</b></td><td data-l="Faster option">YOLO11-n pose at 1280 (41 frames/s)</td><td data-l="Why">Near-camera players: ankles confident 96%. Needs a camera behind the end line, like clips A and B.</td></tr>
+      <tr><td><b>Back-row attack</b><br><span class="st todo">New rule to build</span></td><td data-l="What it needs">Where a back-row attacker takes off, against the attack line</td><td data-l="Use"><b>YOLO11-s pose at 1280</b> + YOLO26-m players</td><td data-l="Faster option">—</td><td data-l="Why">Same need as foot faults: ankles at take-off. Clip A's high camera shows the attack lines best.</td></tr>
+      <tr><td><b>Touched by the defence</b><br><span class="st todo">New rule to build</span></td><td data-l="What it needs">The ball changing direction next to a player</td><td data-l="Use"><b>YOLO11-m at 1280</b> ball + YOLO26-m players</td><td data-l="Faster option">YOLO26-m at 1280 for both</td><td data-l="Why">The same ball path as in/out. 5 of our 16 turn points are low digs, not floor touches, so this rule and in/out must tell them apart.</td></tr>
+      <tr><td><b>Actions: serve, set, attack, block, dig</b><br><span class="st todo">Not scored yet</span></td><td data-l="What it needs">Arms and legs: wrists above the head, a jump</td><td data-l="Use"><b>YOLO11-s pose at 1280</b></td><td data-l="Faster option">YOLO11-n pose at 1280</td><td data-l="Why">Both wrists confident for 61–76% of players found. Usable, but we still need labelled moments to score actions.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="two" style="margin-top:28px">
+    <div>
+      <h3>What we learned</h3>
+      <ul class="gap">
+        <li><b>Picture size matters more than model size.</b> Going from 640 to 1280 px roughly doubles how often the ball is found and how many far players are found, for every model.</li>
+        <li><b>YOLO26 is about twice as fast as YOLO11 for the same accuracy.</b> YOLO26-m at 1280 runs at about 9 frames/s against about 4 for YOLO11-m, finding the ball almost as often (74% vs 77%).</li>
+        <li><b>The ball is easy on sand and hard indoors.</b> Against the sky most models find it in 85–96% of frames; indoors only 1280 px models get past 65%.</li>
+        <li><b>Pose models are for near players.</b> They miss nearly all far players (0–11%), and on sand feet sink in, so ankles are confident only about 70% of the time.</li>
+        <li><b>Nothing here runs in real time on a laptop at 1280</b> except the smallest models. A dedicated ball tracker (TrackNet) is still the next step for speed.</li>
+      </ul>
+    </div>
+    <figure>
+      <img src="img/test-clips.jpg" width="1200" height="676" alt="Four test clips in a grid: A, a high camera behind the end line showing the whole court; B, a low camera behind the end line; C, beach volleyball on sand outdoors; D, a corner camera beside the net.">
+      <figcaption>The four test clips. A, B and C are new 5–10 s cuts from Clark's highlights videos (local only); D is the repo's sample clip.</figcaption>
+    </figure>
+  </div>
+
+  <h3 style="margin-top:28px">All results: detection models</h3>
+  <p class="res">People and far people: averages over the 3 indoor clips (far = players under 90 px tall, clips A and B). Ball: share of frames on the ball's path where the model found it. Landings: down-then-up turn points of the ball found, out of 16 across all clips.</p>
+  <div class="tablewrap">
+  <table class="num">
+    <thead><tr><th>Model</th><th>Size (px)</th><th>Frames/s</th><th>People</th><th>Far people</th><th>Ball indoors</th><th>Ball on sand</th><th>Landings</th></tr></thead>
+    <tbody>
+          <tr><td>YOLO11-l</td><td>640</td><td>11</td><td>94%</td><td>64%</td><td>42%</td><td>83%</td><td>6 / 16</td></tr>
+          <tr><td>YOLO11-l</td><td>1280</td><td>4</td><td>100%</td><td>99%</td><td>76%</td><td>91%</td><td>12 / 16</td></tr>
+          <tr><td>YOLO11-m</td><td>640</td><td>12</td><td>94%</td><td>44%</td><td>37%</td><td>85%</td><td>7 / 16</td></tr>
+          <tr><td>YOLO11-m</td><td>1280</td><td>4</td><td>99%</td><td>95%</td><td>77%</td><td>89%</td><td>11 / 16</td></tr>
+          <tr><td>YOLO11-n</td><td>640</td><td>69</td><td>83%</td><td>11%</td><td>10%</td><td>74%</td><td>1 / 16</td></tr>
+          <tr><td>YOLO11-n</td><td>1280</td><td>22</td><td>92%</td><td>59%</td><td>46%</td><td>88%</td><td>7 / 16</td></tr>
+          <tr><td>YOLO11-s</td><td>640</td><td>25</td><td>91%</td><td>29%</td><td>31%</td><td>81%</td><td>5 / 16</td></tr>
+          <tr><td>YOLO11-s</td><td>1280</td><td>8</td><td>96%</td><td>71%</td><td>67%</td><td>96%</td><td>7 / 16</td></tr>
+          <tr><td>YOLO11-x</td><td>640</td><td>6</td><td>96%</td><td>65%</td><td>45%</td><td>85%</td><td>7 / 16</td></tr>
+          <tr><td>YOLO11-x</td><td>1280</td><td>3</td><td>99%</td><td>96%</td><td>78%</td><td>92%</td><td>11 / 16</td></tr>
+          <tr><td>YOLO26-m</td><td>640</td><td>28</td><td>95%</td><td>64%</td><td>54%</td><td>92%</td><td>5 / 16</td></tr>
+          <tr><td>YOLO26-m</td><td>1280</td><td>9</td><td>99%</td><td>97%</td><td>74%</td><td>96%</td><td>9 / 16</td></tr>
+          <tr><td>YOLO26-n</td><td>640</td><td>67</td><td>83%</td><td>12%</td><td>17%</td><td>83%</td><td>3 / 16</td></tr>
+          <tr><td>YOLO26-n</td><td>1280</td><td>42</td><td>93%</td><td>55%</td><td>47%</td><td>90%</td><td>5 / 16</td></tr>
+          <tr><td>YOLO26-s</td><td>640</td><td>56</td><td>92%</td><td>45%</td><td>36%</td><td>88%</td><td>5 / 16</td></tr>
+          <tr><td>YOLO26-s</td><td>1280</td><td>20</td><td>97%</td><td>78%</td><td>66%</td><td>96%</td><td>7 / 16</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 style="margin-top:22px">All results: pose models</h3>
+  <p class="res">Ankles and wrists: share of the players found where both points are confident (score 0.5 or more).</p>
+  <div class="tablewrap">
+  <table class="num">
+    <thead><tr><th>Model</th><th>Size (px)</th><th>Frames/s</th><th>People</th><th>Far people</th><th>Both ankles</th><th>Both wrists</th><th>Ankles on sand</th></tr></thead>
+    <tbody>
+          <tr><td>YOLO11-m pose</td><td>640</td><td>22</td><td>72%</td><td>0%</td><td>97%</td><td>61%</td><td>71%</td></tr>
+          <tr><td>YOLO11-m pose</td><td>1280</td><td>7</td><td>89%</td><td>10%</td><td>96%</td><td>64%</td><td>69%</td></tr>
+          <tr><td>YOLO11-n pose</td><td>640</td><td>72</td><td>52%</td><td>0%</td><td>98%</td><td>76%</td><td>72%</td></tr>
+          <tr><td>YOLO11-n pose</td><td>1280</td><td>41</td><td>85%</td><td>11%</td><td>96%</td><td>72%</td><td>69%</td></tr>
+          <tr><td>YOLO11-s pose</td><td>640</td><td>54</td><td>68%</td><td>0%</td><td>98%</td><td>66%</td><td>71%</td></tr>
+          <tr><td>YOLO11-s pose</td><td>1280</td><td>19</td><td>87%</td><td>11%</td><td>96%</td><td>68%</td><td>71%</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p class="res" style="margin-top:14px"><b>How it was scored, and its limits:</b> we have no hand labels yet. A person counts if 2 of the 3 biggest models (YOLO11-l, YOLO11-x, YOLO26-m at 1280) find them, so those three look better than they are. The ball reference joins every model's ball detections into moving paths; we checked the paths by eye, and in clip B a few short pieces in a crowd are wrong. Speeds vary about ±30% between runs. To rerun: <code>bench/run_models.py</code> and <code>bench/score_models.py</code>.</p>
 </div>
 </section>
 
@@ -360,6 +452,7 @@ footer p{max-width:none}
   <div>
     <h2>Progress log</h2>
     <ol class="log" reversed>
+      <li><time datetime="2026-12-22">22 Dec 2026</time><h3>YOLO model map</h3><p>11 YOLO models × 2 sizes on 4 clips from 4 camera spots (3 new cuts from Clark's highlights). Mapped which model to use for each rule and action.</p></li>
       <li><time datetime="2026-12-18">18 Dec 2026</time><h3>In/out runs end to end from video</h3><p>One command detects, finds the landing, and makes the call: rally 1 in, 3.5 m inside. Added a step-by-step pipeline for each tested rule.</p></li>
       <li><time datetime="2026-12-18">18 Dec 2026</time><h3>Court file for our gym; first in/out call</h3><p>Built from the antennas and the net post. Rally 1 lands about 2–4 m inside the far end line: in. Corrected our earlier "on the line" reading.</p></li>
       <li><time datetime="2026-12-18">18 Dec 2026</time><h3>Our own footage</h3><p>Ran on 11 rallies of recreational play; compared YOLO sizes; added an 8-second sample clip to the repo.</p></li>

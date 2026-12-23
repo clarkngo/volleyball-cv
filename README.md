@@ -141,6 +141,18 @@ To add a family, write a `load(variant) -> detector` function in `models.py` and
 
 The real-model loaders are written but **not yet run** in this repo; the stand-in `replay` family is what the tests use.
 
+### Which YOLO model for which rule
+
+`bench/run_models.py` runs YOLO11 (n–x), YOLO26 (n–m) and YOLO11 pose (n–m) at 640 and 1280 px on four clips from four camera spots; `bench/score_models.py` scores them. Short version:
+
+| Need | Use | Faster |
+|---|---|---|
+| Ball (in/out, touches) | YOLO11-m at 1280 as `--ball-model` | YOLO26-m at 1280 |
+| Players, including the far team | YOLO26-m at 1280 | YOLO26-s at 1280 |
+| Feet and arms (foot faults, actions) | YOLO11-s pose at 1280, near players only | YOLO11-n pose at 1280 |
+
+Picture size matters more than model size: at 640 px every model misses most of the ball and many far players. Full tables and caveats are on the [progress page](https://clarkngo.github.io/volleyball-cv/#models).
+
 ## Write a rule
 
 1. Copy [`rules/_template.py`](src/vbcv/rules/_template.py) to `rules/<your_rule>.py`.
