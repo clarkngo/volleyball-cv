@@ -84,6 +84,7 @@ footer p{max-width:none}
 .res{font-size:15px;margin:0}
 table.num td:nth-child(n+3),table.num th:nth-child(n+3){text-align:right}
 table.map td{font-size:15px}
+table.num td:first-child{white-space:nowrap}
 #models figure img{width:100%;height:auto;border-radius:10px;border:1px solid var(--rule);display:block}
 .flow code{overflow-wrap:anywhere}
 @media(max-width:760px){table.map,table.map tbody,table.map tr,table.map td{display:block}table.map thead{display:none}
@@ -100,7 +101,7 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
 <div class="in">
   <h1>Volleyball CV: progress and findings</h1>
   <p class="lead">Our code now runs on real video: any detection model finds the players, maps where they stand onto the court in metres, finds where the ball touches the floor, and checks volleyball rules. Two lessons so far: <b>where the camera stands decides which rules we can judge</b>, and <b>an in/out call is only as good as knowing exactly where the court lines are.</b></p>
-  <p class="meta">Updated 22 December 2026 · tested on a league match (TU Graz) and on our own recreational footage from 4 camera spots · laptop only (model tests on an Apple M2 GPU)</p>
+  <p class="meta">Updated 23 December 2026 · tested on a league match (TU Graz) and on our own recreational footage from 4 camera spots · laptop only (model tests on an Apple M2 GPU)</p>
   <div class="links">
     <a href="https://github.com/clarkngo/volleyball-cv">Code on GitHub</a>
     <a href="#models">Which model for which rule</a>
@@ -151,7 +152,7 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
     <h3>Where did the ball land, and is that inside the lines?</h3>
     <ol class="flow">
       <li><b>Video</b><p>Every frame of the clip.</p><code>runner.py</code><span class="st ok">Works</span></li>
-      <li><b>Detect the ball</b><p>A second model used only for the ball. Model map: YOLO11-m at 1280 px or more; YOLO26-m for speed.</p><code>--ball-model</code><span class="st part">A candidate in 96% of frames; 0.8 frames/s</span></li>
+      <li><b>Detect the ball</b><p>A second model used only for the ball. Model map: YOLO11-m at 1280 px or more; YOLO26-m for speed. Against hand labels, no YOLO model finds the ball in half the frames.</p><code>--ball-model</code><span class="st part">A candidate in 96% of frames; 0.8 frames/s</span></li>
       <li><b>Join into a path</b><p>Keep the candidate nearest the last position; ignore balls that sit still (spares in bags).</p><code>landing.py</code><span class="st ok">Works</span></li>
       <li><b>Find the bounce</b><p>Where the line of the falling ball meets the line of the rising ball (the tennis "Cyclops" idea).</p><code>landing.py</code><span class="st ok">Found frame 75</span></li>
       <li><b>Touch point to metres</b><p>The court file turns the touch pixel into court metres.</p><code>court.py</code><span class="st part">About 14 cm per pixel far away</span></li>
@@ -186,7 +187,7 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
   <table class="map">
     <thead><tr><th>Rule or action</th><th>What the model has to see</th><th>Use</th><th>Faster option</th><th>Why</th></tr></thead>
     <tbody>
-      <tr><td><b>Ball in or out</b><br><span class="st ok">Tested rule</span></td><td data-l="What it needs">The ball, every frame, to find where it lands</td><td data-l="Use"><b>YOLO11-m at 1280</b> (as the ball model)</td><td data-l="Faster option">YOLO26-m at 1280: 2× faster</td><td data-l="Why">Finds the ball in 77% of frames and 11 of 16 landings and low touches. The smallest model at 640 finds 10% and 1 of 16.</td></tr>
+      <tr><td><b>Ball in or out</b><br><span class="st ok">Tested rule</span></td><td data-l="What it needs">The ball, every frame, to find where it lands</td><td data-l="Use"><b>YOLO11-m at 1280</b> (as the ball model)</td><td data-l="Faster option">YOLO26-m at 1280: 2× faster</td><td data-l="Why">Finds the ball in 77% of frames and 11 of 16 landings and low touches by model agreement, but only 39% against hand labels (best model 48%). The smallest model at 640 finds 10% and 1 of 16.</td></tr>
       <tr><td><b>Centre line</b><br><span class="st ok">Tested rule</span></td><td data-l="What it needs">Feet of players at the net, both teams</td><td data-l="Use"><b>YOLO26-m at 1280</b> for players + <b>YOLO11-s pose at 1280</b> for ankles</td><td data-l="Faster option">YOLO26-s at 1280 for players</td><td data-l="Why">Players found 99%, far players 97%. Pose ankles are confident for 96% of the players they find, but pose models find only about 10% of far players, so far-side feet still need a camera at the net.</td></tr>
       <tr><td><b>Player positions and rotation</b><br><span class="st todo">New rule to build</span></td><td data-l="What it needs">All 12 players, including the far team</td><td data-l="Use"><b>YOLO26-m at 1280</b></td><td data-l="Faster option">YOLO26-s at 1280 (20 frames/s)</td><td data-l="Why">99% of players, 97% of far players. At 640, every model misses a third or more of far players.</td></tr>
       <tr><td><b>Service foot fault</b><br><span class="st todo">New rule to build</span></td><td data-l="What it needs">The server's feet on the end line, near the camera</td><td data-l="Use"><b>YOLO11-s pose at 1280</b></td><td data-l="Faster option">YOLO11-n pose at 1280 (41 frames/s)</td><td data-l="Why">Near-camera players: ankles confident 96%. Needs a camera behind the end line, like clips A and B.</td></tr>
@@ -213,6 +214,44 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
       <figcaption>The four test clips. A, B and C are new 5–10 s cuts from Clark's highlights videos (local only); D is the repo's sample clip.</figcaption>
     </figure>
   </div>
+
+  <h3 style="margin-top:28px">Checked against hand labels: the ball is harder than we thought</h3>
+  <p>Everything above is scored against agreement between models, because we had no hand labels for our clips. To check it, we scored the ball models against <b>hand-marked ball positions</b>: 4 sequences from 2 professional matches (2015 World League, TV camera at the side of the court, 1280×720), 164 frames, ball marked in 130. These are the Volleyball Dataset's frames with ball labels added by Perez et al. (2022), the same volleyball data the WASB ball tracker uses.</p>
+  <div class="two">
+    <div>
+      <ul class="gap">
+        <li><b>No YOLO model finds the ball in even half the frames.</b> The best, YOLO11-s at 1280, finds it in 48%. On our own clips, model agreement said 74–77%. Agreement can only count frames some model found, so the frames every model misses never counted.</li>
+        <li><b>When a model finds the ball, it's in the right place.</b> Results within 10 px and within 20 px are almost the same: the losses are frames where the ball is blurred, against the crowd or hidden, not wrong positions.</li>
+        <li><b>1280 px still beats 640</b> for every model except YOLO26-s.</li>
+        <li><b>The top models can't be ranked yet.</b> YOLO11-s, YOLO26-m and YOLO11-m are within about 10 points; 130 frames from 4 sequences is too few to separate them. We keep YOLO11-m as the pick until the full dataset is scored.</li>
+        <li><b>A single-frame detector isn't enough for in/out.</b> The rule needs the landing frame, so a multi-frame ball tracker (TrackNet or WASB) moves up the list.</li>
+      </ul>
+    </div>
+    <div class="tablewrap">
+    <table class="num">
+      <thead><tr><th>Model</th><th>Size (px)</th><th>Ball found</th><th>Top guess is the ball</th><th>Wrong balls / frame</th></tr></thead>
+      <tbody>
+          <tr><td>YOLO11-s</td><td>1280</td><td>48%</td><td>37%</td><td>1.1</td></tr>
+          <tr><td>YOLO26-m</td><td>1280</td><td>42%</td><td>31%</td><td>1.1</td></tr>
+          <tr><td>YOLO11-m</td><td>1280</td><td>39%</td><td>28%</td><td>1.0</td></tr>
+          <tr><td>YOLO26-m</td><td>640</td><td>37%</td><td>36%</td><td>0.2</td></tr>
+          <tr><td>YOLO26-n</td><td>1280</td><td>37%</td><td>33%</td><td>0.6</td></tr>
+          <tr><td>YOLO11-l</td><td>1280</td><td>36%</td><td>25%</td><td>1.3</td></tr>
+          <tr><td>YOLO11-x</td><td>1280</td><td>32%</td><td>25%</td><td>0.7</td></tr>
+          <tr><td>YOLO26-s</td><td>1280</td><td>32%</td><td>27%</td><td>0.5</td></tr>
+          <tr><td>YOLO26-s</td><td>640</td><td>32%</td><td>30%</td><td>0.3</td></tr>
+          <tr><td>YOLO11-s</td><td>640</td><td>31%</td><td>30%</td><td>0.2</td></tr>
+          <tr><td>YOLO11-n</td><td>1280</td><td>30%</td><td>25%</td><td>0.8</td></tr>
+          <tr><td>YOLO11-m</td><td>640</td><td>25%</td><td>24%</td><td>0.1</td></tr>
+          <tr><td>YOLO26-n</td><td>640</td><td>22%</td><td>18%</td><td>0.3</td></tr>
+          <tr><td>YOLO11-l</td><td>640</td><td>19%</td><td>19%</td><td>0.1</td></tr>
+          <tr><td>YOLO11-x</td><td>640</td><td>18%</td><td>18%</td><td>0.1</td></tr>
+          <tr><td>YOLO11-n</td><td>640</td><td>12%</td><td>12%</td><td>0.4</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+  <p class="res" style="margin-top:12px">Found: any ball detection (score 0.1 or more) within 10 px of the hand mark. Top guess: the highest-scoring detection is within 10 px. Limits: only 4 sequences, professional TV footage rather than a rec gym, and some marks are estimated where the ball was hidden. The data's licence is not stated, so frames are not shown here. To rerun: <code>bench/score_ball_labels.py</code>.</p>
 
   <h3 style="margin-top:28px">All results: detection models</h3>
   <p class="res">People and far people: averages over the 3 indoor clips (far = players under 90 px tall, clips A and B). Ball: share of frames on the ball's path where the model found it. Landings: down-then-up turn points of the ball found, out of 16 across all clips.</p>
@@ -256,7 +295,7 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
   </table>
   </div>
 
-  <p class="res" style="margin-top:14px"><b>How it was scored, and its limits:</b> we have no hand labels yet. A person counts if 2 of the 3 biggest models (YOLO11-l, YOLO11-x, YOLO26-m at 1280) find them, so those three look better than they are. The ball reference joins every model's ball detections into moving paths; we checked the paths by eye, and in clip B a few short pieces in a crowd are wrong. Speeds vary about ±30% between runs. To rerun: <code>bench/run_models.py</code> and <code>bench/score_models.py</code>.</p>
+  <p class="res" style="margin-top:14px"><b>How it was scored, and its limits:</b> no hand labels for our clips (the ball check against hand labels is above). A person counts if 2 of the 3 biggest models (YOLO11-l, YOLO11-x, YOLO26-m at 1280) find them, so those three look better than they are. The ball reference joins every model's ball detections into moving paths; we checked the paths by eye, and in clip B a few short pieces in a crowd are wrong. Speeds vary about ±30% between runs. To rerun: <code>bench/run_models.py</code> and <code>bench/score_models.py</code>.</p>
 </div>
 </section>
 
@@ -444,7 +483,8 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
       <li><b>Side-camera footage at the net</b>, to test the centre-line rule properly.</li>
       <li><b>Server foot fault</b> as the next rule: it happens near the camera, where 1 pixel is about 2 cm.</li>
       <li><b>Team by shirt colour</b>, so players' sides don't depend on the tracker.</li>
-      <li><b>A ball tracker</b> (TrackNet) plugged in as one more model: the full-resolution YOLO ball model runs at under 1 frame per second on a laptop.</li>
+      <li><b>A ball tracker</b> (TrackNet or WASB) plugged in as one more model: against hand labels the best YOLO finds the ball in under half the frames, and the full-resolution ball model runs at under 1 frame per second on a laptop.</li>
+      <li><b>Score on more hand labels:</b> the full Volleyball Dataset (58 GB, 4,830 labelled sequences) would settle which YOLO is best for the ball, once its licence is checked.</li>
       <li><b>Touch detection</b>: a ball that changes direction next to a player.</li>
       <li><b>Label a short "golden" clip</b> by hand, so every rule and model gets a real accuracy score.</li>
     </ul>
@@ -452,6 +492,7 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
   <div>
     <h2>Progress log</h2>
     <ol class="log" reversed>
+      <li><time datetime="2026-12-23">23 Dec 2026</time><h3>Ball models checked against hand labels</h3><p>Scored on 4 hand-labelled TV sequences from the Volleyball Dataset. Best YOLO finds the ball in 48% of frames, not the 74–77% that model agreement suggested.</p></li>
       <li><time datetime="2026-12-22">22 Dec 2026</time><h3>YOLO model map</h3><p>11 YOLO models × 2 sizes on 4 clips from 4 camera spots (3 new cuts from Clark's highlights). Mapped which model to use for each rule and action.</p></li>
       <li><time datetime="2026-12-18">18 Dec 2026</time><h3>In/out runs end to end from video</h3><p>One command detects, finds the landing, and makes the call: rally 1 in, 3.5 m inside. Added a step-by-step pipeline for each tested rule.</p></li>
       <li><time datetime="2026-12-18">18 Dec 2026</time><h3>Court file for our gym; first in/out call</h3><p>Built from the antennas and the net post. Rally 1 lands about 2–4 m inside the far end line: in. Corrected our earlier "on the line" reading.</p></li>
