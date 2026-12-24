@@ -57,28 +57,55 @@ def drop_static(points: Iterable[BallPoint], min_frames: int = 6, still_px: floa
 
 
 def link_track(points: Iterable[BallPoint], max_jump_px: float = 80.0, max_gap: int = 4,
-               min_score: float = 0.1) -> list[list[BallPoint]]:
-    """Join candidates into continuous paths. Returns paths of at least 5 points."""
+               min_score: float = 0.1, resume_px: float | None = 120.0) -> list[list[BallPoint]]:
+    """Join candidates into continuous paths. Returns paths of at least 5 points, by start frame.
+
+    A path stays open for ``max_gap`` frames without a point, so a ball that blinks out (blur
+    as it hits the floor) is picked up again even if a wrong candidate showed up meanwhile.
+    Each frame, every open path takes its nearest candidate within ``max_jump_px`` per frame
+    of gap; a new path starts, from the top-scoring candidate, only when no open path took one.
+    When a path picks its ball up again after a gap, paths begun during the gap are dropped,
+    so a wrong object seen while the ball was missing doesn't get a path of its own. After a
+    gap the reach is capped at ``resume_px``: a ball that blinked out at the floor has moved
+    little, and a longer reach lets a path wander between wrong candidates.
+    """
     by_frame: dict[int, list[BallPoint]] = {}
     for p in drop_static(p for p in points if p.score >= min_score):
         by_frame.setdefault(p.frame, []).append(p)
-    paths: list[list[BallPoint]] = []
-    current: list[BallPoint] = []
+    done: list[list[BallPoint]] = []
+    open_paths: list[list[BallPoint]] = []
     for f in sorted(by_frame):
+        still = []
+        for path in open_paths:
+            (still if f - path[-1].frame <= max_gap else done).append(path)
+        open_paths = still
         cands = by_frame[f]
-        if current and f - current[-1].frame <= max_gap:
-            last = current[-1]
-            gap = f - last.frame
-            best = min(cands, key=lambda p: np.hypot(p.x - last.x, p.bottom - last.bottom))
-            if np.hypot(best.x - last.x, best.bottom - last.bottom) <= max_jump_px * gap:
-                current.append(best)
-                continue
-        if len(current) >= 5:
-            paths.append(current)
-        current = [max(cands, key=lambda p: p.score)]
-    if len(current) >= 5:
-        paths.append(current)
-    return paths
+        pairs = []
+        for i, path in enumerate(open_paths):
+            last = path[-1]
+            reach = max_jump_px * (f - last.frame)
+            if resume_px is not None and f - last.frame > 1:
+                reach = min(reach, resume_px)
+            for j, c in enumerate(cands):
+                d = float(np.hypot(c.x - last.x, c.bottom - last.bottom))
+                if d <= reach:
+                    pairs.append((d, i, j))
+        used_paths: set[int] = set()
+        used_cands: set[int] = set()
+        gap_from = None  # an older path came back after a gap: drop paths begun during it
+        for d, i, j in sorted(pairs):
+            if i not in used_paths and j not in used_cands:
+                path = open_paths[i]
+                if f - path[-1].frame > 1:
+                    g = path[-1].frame
+                    gap_from = g if gap_from is None else min(gap_from, g)
+                path.append(cands[j]); used_paths.add(i); used_cands.add(j)
+        if gap_from is not None:
+            open_paths = [p for p in open_paths if p[0].frame <= gap_from]
+        if not used_paths:
+            open_paths.append([max(cands, key=lambda p: p.score)])
+    done += open_paths
+    return sorted((p for p in done if len(p) >= 5), key=lambda p: p[0].frame)
 
 
 def _line_through(pts: list[BallPoint]) -> tuple[np.ndarray, np.ndarray]:
@@ -87,9 +114,20 @@ def _line_through(pts: list[BallPoint]) -> tuple[np.ndarray, np.ndarray]:
     return np.polyfit(t, [p.x for p in pts], 1), np.polyfit(t, [p.bottom for p in pts], 1)
 
 
+def _median_speed(seg: list[BallPoint]) -> float:
+    steps = [np.hypot(b.x - a.x, b.bottom - a.bottom) / max(b.frame - a.frame, 1) for a, b in zip(seg, seg[1:])]
+    return float(np.median(steps)) if steps else 0.0
+
+
 def find_bounces(path: list[BallPoint], min_drop_px: float = 25.0, min_rise_px: float = 10.0,
-                 fit: int = 4) -> list[Bounce]:
-    """Bounces in one path: the bottom goes down (y grows) by ``min_drop_px``, then up."""
+                 fit: int = 4, min_speed_px: float = 8.0) -> list[Bounce]:
+    """Bounces in one path: the bottom goes down (y grows) by ``min_drop_px``, then up.
+
+    ``min_speed_px``: the median speed, in pixels per frame, over 6 frames each side of the
+    turn. A ball in play moves; a wrong candidate (a light, a bag, something at the edge of
+    the picture) that the path drifts onto barely does. On our 1080p clips every real floor
+    bounce moved 11 px per frame or more. 0 turns the check off.
+    """
     out: list[Bounce] = []
     ys = [p.bottom for p in path]
     for i in range(1, len(path) - 1):
@@ -99,6 +137,8 @@ def find_bounces(path: list[BallPoint], min_drop_px: float = 25.0, min_rise_px: 
         drop = ys[i] - min(p.bottom for p in before)
         rise = ys[i] - min(p.bottom for p in after)
         if drop < min_drop_px or rise < min_rise_px:
+            continue
+        if min_speed_px and _median_speed(path[max(0, i - 6):i + 7]) < min_speed_px:
             continue
         # the lowest point may be just before or just after the real touch: fit both lines
         # without it, unless that leaves too few points
