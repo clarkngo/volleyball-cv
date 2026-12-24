@@ -167,3 +167,33 @@ def test_ball_landing_at_a_players_feet_still_counts():
     # a player there only long before the bounce doesn't count
     assert len(mark_landings(_with_player(_states_with_bounce(court), (tx - 30, ty - 120, tx + 30, ty + 100),
                                           frames=range(0, 4)), court)[1]) == 1
+
+
+def test_ball_that_blinks_out_at_the_floor_keeps_its_path():
+    """Clip A, frame 191: the ball vanishes for 2 frames at the bounce, and a wrong
+    candidate far away is all there is meanwhile. The path must wait and pick the ball up."""
+    pts = [p for p in falling_then_rising() if p.frame not in (10, 11)]
+    pts += [BallPoint(10, 1500, 300, 0.2), BallPoint(11, 1505, 302, 0.2)]
+    out = bounces(pts)
+    assert len(out) == 1 and out[0].touch_px[1] == pytest.approx(700, abs=5)
+
+
+def test_wrong_object_seen_during_the_gap_gets_no_path():
+    """A knee pad seen while the ball was missing must not carry on as a second path."""
+    pts = [p for p in falling_then_rising() if p.frame not in (10, 11)]
+    pts += [BallPoint(f, 1500 + 2 * f, 300 + (f % 3), 0.2) for f in range(10, 18)]  # the pad stays in view
+    paths = link_track(pts)
+    assert len(paths) == 1 and len(bounces(pts)) == 1
+
+
+def test_a_slow_drift_is_not_a_bounce():
+    """A path that creeps along a few pixels a frame (something at the edge of the picture)
+    with one jump down and back is not a ball in play, even though the jump is big enough."""
+    pts = [BallPoint(f, 40 + 4 * f, 330.0 if f == 6 else 300.0) for f in range(13)]
+    assert bounces(pts) == []
+    assert len(bounces(pts, min_speed_px=0)) == 1   # the check can be turned off
+
+
+def test_real_bounces_are_fast_enough():
+    out = bounces(falling_then_rising(fall=12.0, rise=8.0, dx=3.0))
+    assert len(out) == 1
