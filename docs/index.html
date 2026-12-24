@@ -168,14 +168,14 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
     <h3>Where did the ball land, and is that inside the lines?</h3>
     <ol class="flow">
       <li><b>Video</b><p>Every frame of the clip.</p><code>runner.py</code><span class="st ok">Works</span></li>
-      <li><b>Detect the ball</b><p>A second model used only for the ball. Model map: YOLO11-m at 1280 px or more; YOLO26-m for speed. Against hand labels, no YOLO model finds the ball in half the frames. From a high camera use WASB (<code>wasb:</code>): the whole pipeline runs about 5× faster and keeps the ball on its path far more often.</p><code>--ball-model</code><span class="st part">A candidate in 96% of frames; 0.8 frames/s</span></li>
+      <li><b>Detect the ball</b><p>A second model used only for the ball. Model map: RF-DETR-M (<code>rfdetr:medium</code>) from low cameras; YOLO11-m at 1280 px from the corner; WASB (<code>wasb:</code>) from a high camera, where the whole pipeline runs about 5× faster. Against hand labels RF-DETR-M finds the ball in 75% of frames; no YOLO model reaches half.</p><code>--ball-model</code><span class="st part">A candidate in 96% of frames; 0.8 frames/s</span></li>
       <li><b>Join into a path</b><p>Keep the candidate nearest the last position; ignore balls that sit still (spares in bags).</p><code>landing.py</code><span class="st ok">Works</span></li>
       <li><b>Find the bounce</b><p>Where the line of the falling ball meets the line of the rising ball (the tennis "Cyclops" idea). This also fires on sets, passes and blocks.</p><code>landing.py</code><span class="st ok">Found frame 75</span></li>
       <li><b>Skip player touches</b><p>A turn inside a player's box, above their feet, is a player touching the ball, not the floor. A ball landing by someone's feet still counts. On clips A and C all 3 floor bounces were kept.</p><code>player_touch</code><span class="st ok">8 of 8 touches skipped</span></li>
       <li><b>Touch point to metres</b><p>The court file turns the touch pixel into court metres.</p><code>court.py</code><span class="st part">About 14 cm per pixel far away</span></li>
       <li class="rule"><b>Call</b><p>Inside the lines (a ball on the line is in) gives in; otherwise out. Reports the distance to the nearest line.</p><code>rules/ball_in_out.py</code><span class="st ok">Works</span></li>
     </ol>
-    <p class="res"><b>Tested on our clip, rally 1:</b> one command found the landing at frame 75 and called it <b>in</b>, 3.5 m inside the far end line, matching the video. Weak spots: the full-resolution ball model is slow on a laptop (WASB is 5× faster but only from high cameras, not this corner one). Player touches at the body are now skipped.</p>
+    <p class="res"><b>Tested on our clip, rally 1:</b> one command found the landing at frame 75 and called it <b>in</b>, 3.5 m inside the far end line, matching the video. Weak spots: the full-resolution ball model is slow on a laptop (WASB is 5× faster but only from high cameras, not this corner one). Player touches at the body are now skipped. <b>With RF-DETR-M as the ball model</b> the same command makes the same call (in, frame 75) at 2.3 frames/s instead of 0.8, but puts the landing 2.3 m inside instead of 3.5 m: both fit our by-eye estimate of 2–4 m.</p>
   </div>
 
   <div class="rp">
@@ -197,19 +197,19 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
 
 <section class="band" id="models">
 <div class="in">
-  <h2>Which YOLO model for which rule</h2>
-  <p class="sub">We ran 8 YOLO detection models and 3 YOLO pose models, each at two picture sizes (640 and 1280 px), on every frame of 4 clips filmed from 4 different spots. 88 runs, 888 frames each pass, on a MacBook's M2 GPU.</p>
+  <h2>Which model for which rule</h2>
+  <p class="sub">We ran 8 YOLO detection models and 3 YOLO pose models, each at two picture sizes (640 and 1280 px), and 3 sizes of RF-DETR, on every frame of 4 clips filmed from 4 different spots: 888 frames each pass, on a MacBook's M2 GPU.</p>
 
   <div class="tablewrap">
   <table class="map">
     <thead><tr><th>Rule or action</th><th>What the model has to see</th><th>Use</th><th>Faster option</th><th>Why</th></tr></thead>
     <tbody>
-      <tr><td><b>Ball in or out</b><br><span class="st ok">Tested rule</span></td><td data-l="What it needs">The ball, every frame, to find where it lands</td><td data-l="Use"><b>YOLO11-m at 1280</b> (as the ball model); <b>WASB</b> from a high camera</td><td data-l="Faster option">WASB (<code>--ball-model wasb:…</code>): 5× faster pipeline, high cameras only</td><td data-l="Why">Finds the ball in 77% of frames and 11 of 16 landings and low touches by model agreement, but only 39% against hand labels (best model 48%). The smallest model at 640 finds 10% and 1 of 16.</td></tr>
+      <tr><td><b>Ball in or out</b><br><span class="st ok">Tested rule</span></td><td data-l="What it needs">The ball, every frame, to find where it lands</td><td data-l="Use"><b>RF-DETR-M</b> as the ball model (<code>rfdetr:medium</code>); <b>WASB</b> from a high camera; <b>YOLO11-m at 1280</b> from the corner</td><td data-l="Faster option">WASB (<code>--ball-model wasb:…</code>): 5× faster pipeline, high cameras only</td><td data-l="Why">RF-DETR-M's top guess is the right ball in 69% of indoor frames (best YOLO 57%) and it finds 75% against hand labels (best YOLO 48%), at about 2.5× YOLO11-m's speed. YOLO11-m finds more turn points (11 of 16 against 9) and more ball from the corner.</td></tr>
       <tr><td><b>Centre line</b><br><span class="st ok">Tested rule</span></td><td data-l="What it needs">Feet of players at the net, both teams</td><td data-l="Use"><b>YOLO26-m at 1280</b> for players + <b>YOLO11-s pose at 1280</b> for ankles</td><td data-l="Faster option">YOLO26-s at 1280 for players</td><td data-l="Why">Players found 99%, far players 97%. Pose ankles are confident for 96% of the players they find, but pose models find only about 10% of far players, so far-side feet still need a camera at the net.</td></tr>
       <tr><td><b>Player positions and rotation</b><br><span class="st todo">New rule to build</span></td><td data-l="What it needs">All 12 players, including the far team</td><td data-l="Use"><b>YOLO26-m at 1280</b></td><td data-l="Faster option">YOLO26-s at 1280 (20 frames/s)</td><td data-l="Why">99% of players, 97% of far players. At 640, every model misses a third or more of far players.</td></tr>
       <tr><td><b>Service foot fault</b><br><span class="st todo">New rule to build</span></td><td data-l="What it needs">The server's feet on the end line, near the camera</td><td data-l="Use"><b>YOLO11-s pose at 1280</b></td><td data-l="Faster option">YOLO11-n pose at 1280 (41 frames/s)</td><td data-l="Why">Near-camera players: ankles confident 96%. Needs a camera behind the end line, like clips A and B.</td></tr>
       <tr><td><b>Back-row attack</b><br><span class="st todo">New rule to build</span></td><td data-l="What it needs">Where a back-row attacker takes off, against the attack line</td><td data-l="Use"><b>YOLO11-s pose at 1280</b> + YOLO26-m players</td><td data-l="Faster option">—</td><td data-l="Why">Same need as foot faults: ankles at take-off. Clip A's high camera shows the attack lines best.</td></tr>
-      <tr><td><b>Touched by the defence</b><br><span class="st todo">New rule to build</span></td><td data-l="What it needs">The ball changing direction next to a player</td><td data-l="Use"><b>YOLO11-m at 1280</b> ball + YOLO26-m players</td><td data-l="Faster option">YOLO26-m at 1280 for both</td><td data-l="Why">The same ball path as in/out. 5 of our 16 turn points are low digs, not floor touches, so this rule and in/out must tell them apart.</td></tr>
+      <tr><td><b>Touched by the defence</b><br><span class="st todo">New rule to build</span></td><td data-l="What it needs">The ball changing direction next to a player</td><td data-l="Use"><b>RF-DETR-M</b> ball + YOLO26-m players</td><td data-l="Faster option">YOLO26-m at 1280 for both</td><td data-l="Why">The same ball path as in/out. 5 of our 16 turn points are low digs, not floor touches, so this rule and in/out must tell them apart.</td></tr>
       <tr><td><b>Actions: serve, set, attack, block, dig</b><br><span class="st todo">Not scored yet</span></td><td data-l="What it needs">Arms and legs: wrists above the head, a jump</td><td data-l="Use"><b>YOLO11-s pose at 1280</b></td><td data-l="Faster option">YOLO11-n pose at 1280</td><td data-l="Why">Both wrists confident for 61–76% of players found. Usable, but we still need labelled moments to score actions.</td></tr>
     </tbody>
   </table>
@@ -225,7 +225,8 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
         <li><b>YOLO26 is about twice as fast as YOLO11 for the same accuracy.</b> YOLO26-m at 1280 runs at about 9 frames/s against about 4 for YOLO11-m, finding the ball almost as often (74% vs 77%).</li>
         <li><b>The ball is easy on sand and hard indoors.</b> Against the sky most models find it in 85–96% of frames; indoors only 1280 px models get past 65%.</li>
         <li><b>Pose models are for near players.</b> They miss nearly all far players (0–11%), and on sand feet sink in, so ankles are confident only about 70% of the time.</li>
-        <li><b>Nothing here runs in real time on a laptop at 1280</b> except the smallest models. A dedicated ball tracker (TrackNet) is still the next step for speed.</li>
+        <li><b>Nothing here runs in real time on a laptop at 1280</b> except the smallest models. A dedicated ball tracker (WASB, below) is 8× faster from high cameras.</li>
+        <li><b>A different detector family beat YOLO on the ball.</b> RF-DETR-M, at its own fixed 576 px, picks the right ball more often than any YOLO at 1280, and runs faster (below).</li>
       </ul>
     </div>
     <figure>
@@ -239,10 +240,11 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
   <div class="two">
     <div>
       <ul class="gap">
+        <li><b>RF-DETR does much better: RF-DETR-M finds the ball in 75% of frames</b> and its top guess is right in 65%, against 48% and 37% for the best YOLO. It learned from general photos (COCO), not from this volleyball data.</li>
         <li><b>No YOLO model finds the ball in even half the frames.</b> The best, YOLO11-s at 1280, finds it in 48%. On our own clips, model agreement said 74–77%. Agreement can only count frames some model found, so the frames every model misses never counted.</li>
         <li><b>When a model finds the ball, it's in the right place.</b> Results within 10 px and within 20 px are almost the same: the losses are frames where the ball is blurred, against the crowd or hidden, not wrong positions.</li>
         <li><b>1280 px still beats 640</b> for every model except YOLO26-s.</li>
-        <li><b>The top models can't be ranked yet.</b> YOLO11-s, YOLO26-m and YOLO11-m are within about 10 points; 130 frames from 4 sequences is too few to separate them. We keep YOLO11-m as the pick until the full dataset is scored.</li>
+        <li><b>The top YOLO models can't be ranked yet.</b> YOLO11-s, YOLO26-m and YOLO11-m are within about 10 points; 130 frames from 4 sequences is too few to separate them. RF-DETR-M's lead is about 25 points, large enough to act on, though still from only 4 sequences.</li>
         <li><b>A single-frame detector isn't enough for in/out.</b> The rule needs the landing frame, so a multi-frame ball tracker (TrackNet or WASB) moves up the list.</li>
       </ul>
     </div>
@@ -250,9 +252,12 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
     <table class="num">
       <thead><tr><th>Model</th><th>Size (px)</th><th>Ball found</th><th>Top guess is the ball</th><th>Wrong balls / frame</th></tr></thead>
       <tbody>
-          <tr data-tip="Highest on hand labels (48%), but only 4 sequences: too few to separate it from YOLO26-m and YOLO11-m." tabindex="0"><td>YOLO11-s <span class="pk alt">highest</span></td><td>1280</td><td>48%</td><td>37%</td><td>1.1</td></tr>
+          <tr data-tip="Ball pick: finds 75% and its top guess is right in 65%, far ahead of every YOLO model, at about 10 frames/s." tabindex="0" class="pick"><td>RF-DETR-M <span class="pk">ball pick</span></td><td>576</td><td>75%</td><td>65%</td><td>1.7</td></tr>
+          <tr><td>RF-DETR-S</td><td>512</td><td>69%</td><td>51%</td><td>1.9</td></tr>
+          <tr><td>RF-DETR-N</td><td>384</td><td>52%</td><td>48%</td><td>1.2</td></tr>
+          <tr data-tip="Best YOLO on hand labels (48%), but only 4 sequences: too few to separate it from YOLO26-m and YOLO11-m." tabindex="0"><td>YOLO11-s <span class="pk alt">best YOLO</span></td><td>1280</td><td>48%</td><td>37%</td><td>1.1</td></tr>
           <tr><td>YOLO26-m</td><td>1280</td><td>42%</td><td>31%</td><td>1.1</td></tr>
-          <tr data-tip="Our ball pick: kept until the full dataset is scored. Best ball on our low end-line clip (80%) and most turn points (11 of 16)." tabindex="0" class="pick"><td>YOLO11-m <span class="pk">our ball pick</span></td><td>1280</td><td>39%</td><td>28%</td><td>1.0</td></tr>
+          <tr data-tip="Still the pick from the corner camera, where it finds more ball than RF-DETR-M (81% vs 66%), and it finds the most turn points (11 of 16)." tabindex="0"><td>YOLO11-m <span class="pk alt">corner</span></td><td>1280</td><td>39%</td><td>28%</td><td>1.0</td></tr>
           <tr><td>YOLO26-m</td><td>640</td><td>37%</td><td>36%</td><td>0.2</td></tr>
           <tr><td>YOLO26-n</td><td>1280</td><td>37%</td><td>33%</td><td>0.6</td></tr>
           <tr><td>YOLO11-l</td><td>1280</td><td>36%</td><td>25%</td><td>1.3</td></tr>
@@ -290,13 +295,13 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
   </div>
   <div class="tablewrap" style="margin-top:14px">
   <table class="num">
-    <thead><tr><th>Clip</th><th>Camera</th><th>WASB</th><th>YOLO11-m at 1280</th><th>Best YOLO</th></tr></thead>
+    <thead><tr><th>Clip</th><th>Camera</th><th>WASB</th><th>RF-DETR-M</th><th>YOLO11-m at 1280</th><th>Best YOLO</th></tr></thead>
     <tbody>
-      <tr><td>A</td><td>High, behind end line</td><td class="pick" data-tip="High camera: WASB is nearly as good as the best YOLO here (76% vs 78%) and about 8× faster." tabindex="0">76% · pick</td><td>70%</td><td>78% (YOLO11-x)</td></tr>
-      <tr><td>C</td><td>Sand</td><td class="pick" data-tip="Sand: WASB finds 91% against 96% for the best YOLO, at about 8× the speed." tabindex="0">91% · pick</td><td>89%</td><td>96% (YOLO11-s)</td></tr>
-      <tr><td>B</td><td>Low, behind end line</td><td>35%</td><td class="pick" data-tip="Low camera: WASB finds only 35%, so use YOLO11-m." tabindex="0">80% · pick</td><td>80% (YOLO11-m)</td></tr>
-      <tr><td>D</td><td>Corner, beside the net</td><td>3%</td><td class="pick" data-tip="Corner camera: WASB finds almost nothing (3%). YOLO11-l finds a little more (86%) but is just as slow." tabindex="0">81% · pick</td><td>86% (YOLO11-l)</td></tr>
-      <tr><td>All</td><td>Frames per second</td><td><b>about 33</b></td><td>about 4</td><td>2–4</td></tr>
+      <tr><td>A</td><td>High, behind end line</td><td class="pick" data-tip="High camera: WASB is nearly as good as the best YOLO here (76% vs 78%) and about 8× faster." tabindex="0">76% · pick</td><td>77%</td><td>70%</td><td>78% (YOLO11-x)</td></tr>
+      <tr><td>C</td><td>Sand</td><td class="pick" data-tip="Sand: WASB finds 91%; RF-DETR-M finds 99% but runs about 3× slower." tabindex="0">91% · pick</td><td>99%</td><td>89%</td><td>96% (YOLO11-s)</td></tr>
+      <tr><td>B</td><td>Low, behind end line</td><td>35%</td><td class="pick" data-tip="Low camera: WASB finds only 35%. RF-DETR-M finds 88%, more than any YOLO model, at about 10 frames/s." tabindex="0">88% · pick</td><td>80%</td><td>80% (YOLO11-m)</td></tr>
+      <tr><td>D</td><td>Corner, beside the net</td><td>3%</td><td>66%</td><td class="pick" data-tip="Corner camera: WASB finds almost nothing (3%) and RF-DETR-M 66%. YOLO11-l finds a little more (86%) but is just as slow." tabindex="0">81% · pick</td><td>86% (YOLO11-l)</td></tr>
+      <tr><td>All</td><td>Frames per second</td><td><b>about 33</b></td><td>about 10</td><td>about 4</td><td>2–4</td></tr>
     </tbody>
   </table>
   </div>
@@ -315,16 +320,49 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
   <p class="res" style="margin-top:8px">The runner keeps one ball per frame, the highest-scoring candidate. YOLO often scores a wrong ball higher, so it keeps the right one in far fewer frames than it detects it. <b>Checked by eye:</b> of the 7 turn points WASB found on clip A, only 2 are the ball hitting the floor (frames 58 and 191). The other 5 are players touching it: two overhead sets (one counted twice), a forearm pass and a touch at the net. Its 3 extras are all real touches. WASB follows the ball correctly; the landing finder now skips turns at a player's body, which leaves exactly the 2 floor bounces. The pipeline does one WASB pass per frame, so it is slower than the 33 frames/s above.</p>
   <p class="res" style="margin-top:12px">Share of frames where the model finds the ball, scored against the YOLO model-agreement reference, which favours YOLO. To rerun: <code>bench/run_wasb.py</code> (needs the WASB-SBDT code, MIT licence, and its 6 MB volleyball weights).</p>
 
+  <h3 style="margin-top:28px">A different detector family: RF-DETR</h3>
+  <p>RF-DETR (Roboflow, 2025, Apache-2.0 licence) is a transformer detector trained on the same 80 everyday classes as YOLO, "sports ball" included. It works at its own fixed picture size: 384 px for Nano, 512 for Small, 576 for Medium. We ran these three on the same 888 frames and scored them the same way. The Base and Large weights failed to download, so they aren't tested yet.</p>
+  <div class="two">
+    <div>
+      <ul class="gap">
+        <li><b>Its top guess is the right ball far more often.</b> The runner keeps one ball per frame, the highest-scoring. RF-DETR-M's top guess is the ball in 69% of indoor frames, against 57% for the best YOLO, even though the reference ball was built from YOLO models.</li>
+        <li><b>And faster:</b> about 10 frames/s for Medium against about 4 for YOLO11-m at 1280. On clip D the whole in/out pipeline runs at 2.3 frames/s instead of 0.8, and makes the same call.</li>
+        <li><b>Best on the low end-line camera and on sand</b> (88% and 99% found). From the corner it finds less than YOLO11-m (66% vs 81%).</li>
+        <li><b>More wrong balls at low scores:</b> 2–7 per frame on our clips at score 0.1 or more. The top guess is still right more often, but the landing finder saw 4 extra turn points on clip A (not yet checked by eye) and found 9 of 16 real ones, against 11 for YOLO11-m.</li>
+        <li><b>People: good, not the best.</b> RF-DETR-M finds 98% of players and 83% of far ones; YOLO26-m stays the pick (97% far).</li>
+      </ul>
+    </div>
+    <div>
+      <div class="tablewrap">
+      <table class="num">
+        <thead><tr><th>Top guess is the ball</th><th>A high</th><th>B low</th><th>C sand</th><th>D corner</th><th>Indoor average</th></tr></thead>
+        <tbody>
+          <tr data-tip="Ball pick: its top guess is the right ball in 69% of indoor frames, 12 points ahead of any YOLO model." tabindex="0" class="pick"><td>RF-DETR-M <span class="pk">pick</span></td><td>60%</td><td>85%</td><td>81%</td><td>62%</td><td><b>69%</b></td></tr>
+          <tr><td>RF-DETR-S</td><td>49%</td><td>69%</td><td>86%</td><td>52%</td><td>57%</td></tr>
+          <tr><td>RF-DETR-N</td><td>30%</td><td>69%</td><td>79%</td><td>31%</td><td>43%</td></tr>
+          <tr><td>YOLO11-x at 1280</td><td>41%</td><td>75%</td><td>75%</td><td>56%</td><td>57%</td></tr>
+          <tr><td>YOLO26-m at 1280</td><td>34%</td><td>67%</td><td>87%</td><td>71%</td><td>57%</td></tr>
+          <tr><td>YOLO11-m at 1280</td><td>31%</td><td>78%</td><td>67%</td><td>62%</td><td>57%</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="res" style="margin-top:8px">Share of the reference ball's frames where the model's highest-scoring ball (score 0.1 or more) is within 20 px of it.</p>
+    </div>
+  </div>
+
   <h3 style="margin-top:28px">All results: detection models</h3>
   <p class="res">People and far people: averages over the 3 indoor clips (far = players under 90 px tall, clips A and B). Ball: share of frames on the ball's path where the model found it. Landings: down-then-up turn points of the ball found, out of 16 across all clips.</p>
   <div class="tablewrap">
   <table class="num">
     <thead><tr><th>Model</th><th>Size (px)</th><th>Frames/s</th><th>People</th><th>Far people</th><th>Ball indoors</th><th>Ball on sand</th><th>Landings</th></tr></thead>
     <tbody>
+          <tr><td>RF-DETR-N</td><td>384</td><td>25</td><td>94%</td><td>54%</td><td>57%</td><td>92%</td><td>5 / 16</td></tr>
+          <tr><td>RF-DETR-S</td><td>512</td><td>14</td><td>96%</td><td>71%</td><td>76%</td><td>94%</td><td>11 / 16</td></tr>
+          <tr data-tip="Ball pick: finds as much ball as YOLO11-m (77%) but keeps the right one far more often, at about 10 frames/s." tabindex="0" class="pick"><td>RF-DETR-M <span class="pk">ball</span></td><td>576</td><td>10</td><td>98%</td><td>83%</td><td>77%</td><td>99%</td><td>9 / 16</td></tr>
           <tr><td>YOLO11-l</td><td>640</td><td>11</td><td>94%</td><td>64%</td><td>42%</td><td>83%</td><td>6 / 16</td></tr>
           <tr><td>YOLO11-l</td><td>1280</td><td>4</td><td>100%</td><td>99%</td><td>76%</td><td>91%</td><td>12 / 16</td></tr>
           <tr><td>YOLO11-m</td><td>640</td><td>12</td><td>94%</td><td>44%</td><td>37%</td><td>85%</td><td>7 / 16</td></tr>
-          <tr data-tip="Ball pick: most ball on the low end-line clip (80%) and 11 of 16 turn points. About 4 frames/s." tabindex="0" class="pick"><td>YOLO11-m <span class="pk">ball</span></td><td>1280</td><td>4</td><td>99%</td><td>95%</td><td>77%</td><td>89%</td><td>11 / 16</td></tr>
+          <tr data-tip="Ball from the corner camera, and 11 of 16 turn points. About 4 frames/s." tabindex="0"><td>YOLO11-m <span class="pk alt">corner ball</span></td><td>1280</td><td>4</td><td>99%</td><td>95%</td><td>77%</td><td>89%</td><td>11 / 16</td></tr>
           <tr><td>YOLO11-n</td><td>640</td><td>69</td><td>83%</td><td>11%</td><td>10%</td><td>74%</td><td>1 / 16</td></tr>
           <tr><td>YOLO11-n</td><td>1280</td><td>22</td><td>92%</td><td>59%</td><td>46%</td><td>88%</td><td>7 / 16</td></tr>
           <tr><td>YOLO11-s</td><td>640</td><td>25</td><td>91%</td><td>29%</td><td>31%</td><td>81%</td><td>5 / 16</td></tr>
@@ -364,20 +402,23 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
 <section class="band" id="model-guide">
 <div class="in">
   <h2>Every model we tried: what it's good at, and its limits</h2>
-  <p class="sub">11 YOLO models from Ultralytics and one dedicated ball tracker, all run on our own clips. Speeds are on a MacBook's M2 GPU. Orange rows are the ones we pick.</p>
+  <p class="sub">11 YOLO models from Ultralytics, 3 sizes of RF-DETR and one dedicated ball tracker, all run on our own clips. Speeds are on a MacBook's M2 GPU. Orange rows are the ones we pick.</p>
   <div class="tablewrap">
   <table class="map guide">
     <thead><tr><th>Model</th><th>What it is</th><th>Good at</th><th>Limits</th></tr></thead>
     <tbody>
       <tr><td><b>YOLO11-n</b></td><td data-l="What it is">Smallest general detector (the runner's default)</td><td data-l="Good at">Fastest: about 69 frames/s at 640, 22 at 1280. Fine for near players and quick trials.</td><td data-l="Limits">Misses most of the ball (10% at 640, 12–30% on hand labels) and most far players (11% at 640). Too small for any rule.</td></tr>
       <tr><td><b>YOLO11-s</b></td><td data-l="What it is">Small general detector</td><td data-l="Good at">Highest ball score on hand labels (48% at 1280) and on sand (96%). About 8 frames/s at 1280.</td><td data-l="Limits">Finds 71% of far players. More wrong balls at 1280 (about 1 per frame). Its hand-label lead is on only 4 sequences.</td></tr>
-      <tr data-tip="Picked as the ball model for low and corner cameras." tabindex="0" class="pick"><td><b>YOLO11-m</b> <span class="pk">ball</span></td><td data-l="What it is">Medium general detector</td><td data-l="Good at"><b>Our ball pick.</b> Most ball at 1280 on the low end-line clip (80%) and 11 of 16 turn points; 99% of players, 95% of far ones.</td><td data-l="Limits">Slow: about 4 frames/s at 1280, 1.5 for the whole pipeline. Only 39% of the ball on hand labels; the runner keeps the right ball in just 32% of frames on clip A.</td></tr>
+      <tr data-tip="Picked as the ball model for corner cameras." tabindex="0" class="pick"><td><b>YOLO11-m</b> <span class="pk">corner ball</span></td><td data-l="What it is">Medium general detector</td><td data-l="Good at"><b>Our ball pick from the corner</b> (81%, against 66% for RF-DETR-M). 11 of 16 turn points; 99% of players, 95% of far ones.</td><td data-l="Limits">Slow: about 4 frames/s at 1280, 1.5 for the whole pipeline. Only 39% of the ball on hand labels; the runner keeps the right ball in just 32% of frames on clip A.</td></tr>
       <tr><td><b>YOLO11-l</b></td><td data-l="What it is">Large general detector</td><td data-l="Good at">Most turn points of any model (12 of 16); 100% of players.</td><td data-l="Limits">No better than YOLO11-m for the ball, and as slow. It is one of the three models the people reference is built from, so its people scores are flattered.</td></tr>
       <tr><td><b>YOLO11-x</b></td><td data-l="What it is">Largest general detector</td><td data-l="Good at">Ball found most often on our indoor clips by agreement (78%).</td><td data-l="Limits">Slowest (about 3 frames/s at 1280). Only 32% on hand labels. Also flattered by the people reference.</td></tr>
       <tr><td><b>YOLO26-n</b></td><td data-l="What it is">Newest small detector</td><td data-l="Good at">Fast even at 1280 (about 42 frames/s), with 93% of players.</td><td data-l="Limits">Finds about half the far players (55%) and under half the ball.</td></tr>
       <tr><td><b>YOLO26-s</b></td><td data-l="What it is">Small newest detector</td><td data-l="Good at"><b>Faster option for players:</b> 97% of players, 78% of far ones, at about 20 frames/s at 1280.</td><td data-l="Limits">Ball no better at 1280 than at 640 on hand labels (32%). Not enough for far-side feet.</td></tr>
       <tr data-tip="Picked for players: finds nearly all of them, far side included." tabindex="0" class="pick"><td><b>YOLO26-m</b> <span class="pk">players</span></td><td data-l="What it is">Medium newest detector</td><td data-l="Good at"><b>Our players pick.</b> 99% of players and 97% of far players at 1280, about 2× faster than YOLO11-m at the same accuracy. At 640, fewest wrong balls.</td><td data-l="Limits">About 9 frames/s at 1280: not real time. Flattered by the people reference it helps build.</td></tr>
       <tr data-tip="YOLO11-s pose at 1280 is picked for feet and arms of near players." tabindex="0" class="pick"><td><b>YOLO11 pose (n, s, m)</b> <span class="pk">feet &amp; arms</span></td><td data-l="What it is">Finds 17 body points per player: ankles, wrists, knees…</td><td data-l="Good at"><b>YOLO11-s pose at 1280 is our pick for feet and arms.</b> Both ankles confident for 96–98% of the players they find; both wrists for 61–76%.</td><td data-l="Limits">Find almost no far players (0–11%). On sand the feet sink in, so ankles are confident only about 70% of the time. Actions (set, spike, block) not scored yet.</td></tr>
+      <tr><td><b>RF-DETR-N</b></td><td data-l="What it is">Smallest RF-DETR, fixed 384 px</td><td data-l="Good at">About 25 frames/s with 94% of players; finds the ball as often as YOLO11-n at 1280, and more on hand labels (52%).</td><td data-l="Limits">Half the far players (54%); top guess right in only 43% of indoor frames.</td></tr>
+      <tr><td><b>RF-DETR-S</b></td><td data-l="What it is">Small RF-DETR, fixed 512 px</td><td data-l="Good at">11 of 16 turn points, as many as YOLO11-m, at about 14 frames/s. 69% of the ball on hand labels.</td><td data-l="Limits">Top guess no better than the best YOLO (57%). About 2 wrong balls per frame.</td></tr>
+      <tr data-tip="Picked as the ball model from low cameras: the right ball most often, on our clips and on hand labels." tabindex="0" class="pick"><td><b>RF-DETR-M</b> <span class="pk">ball</span></td><td data-l="What it is">Medium RF-DETR (transformer), fixed 576 px; Apache-2.0</td><td data-l="Good at"><b>Our ball pick.</b> Top guess is the right ball in 69% of indoor frames (best YOLO 57%); 75% found on hand labels (best YOLO 48%). About 10 frames/s, 2.5× YOLO11-m. 99% of the ball on sand.</td><td data-l="Limits">Less ball from the corner (66%). Many low-score wrong balls, and 4 extra turn points on clip A not yet checked by eye. Not tested: Base and Large sizes, or a larger picture size.</td></tr>
       <tr data-tip="Picked as the ball model for high cameras: as accurate as the best YOLO there and 5× faster." tabindex="0" class="pick"><td><b>WASB</b> <span class="pk">high cameras</span></td><td data-l="What it is">Ball-only tracker: 3 frames in, a heat map of the ball out</td><td data-l="Good at"><b>Our pick from high cameras.</b> About 33 frames/s in batch, 7.5 for the whole pipeline (5× YOLO11-m). As accurate as the best YOLO from a high end-line camera (76%) and on sand (91%); follows the ball's arcs.</td><td data-l="Limits">Learned only from TV footage: 35% from a low camera, 3% from the corner. Gives the ball's centre, not its size, so landings assume a ball radius. Needs outside code and weights. Its hand-label score doesn't count (trained on that data).</td></tr>
     </tbody>
   </table>
@@ -388,13 +429,13 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
       <ul class="gap">
         <li><b>Use 1280 px, not the default 640,</b> for anything about the ball or far players: it roughly doubles what they find.</li>
         <li><b>All of them see one frame at a time,</b> so a blurred or hidden ball is lost. Against hand labels none finds the ball in half the frames.</li>
-        <li><b>Licence: AGPL-3.0</b> (Ultralytics). It stays an optional install, so our own code stays MIT.</li>
+        <li><b>Licence: AGPL-3.0</b> (Ultralytics). It stays an optional install, so our own code stays MIT. RF-DETR's Apache-2.0 licence has no such limit.</li>
       </ul>
     </div>
     <div>
       <h3>Not tested yet</h3>
       <ul class="gap">
-        <li><b>RF-DETR</b> (Roboflow, Apache-2.0): the runner can already load it (<code>rfdetr:nano</code>…). A licence-friendly alternative to YOLO for players.</li>
+        <li><b>RF-DETR Base and Large,</b> and RF-DETR at a larger picture size: Medium already beats YOLO on the ball.</li>
         <li><b>TrackNetV3</b> with its beach-volleyball fine-tune: another multi-frame ball tracker, to compare with WASB.</li>
         <li><b>Retraining WASB on our own footage,</b> so it works from low and corner cameras.</li>
       </ul>
@@ -597,6 +638,7 @@ table.map td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var
   <div>
     <h2>Progress log</h2>
     <ol class="log" reversed>
+      <li><time datetime="2026-12-23">23 Dec 2026</time><h3>RF-DETR tried: new ball pick</h3><p>RF-DETR-M's top guess is the right ball in 69% of indoor frames (best YOLO 57%) and it finds 75% of hand-labelled balls (best YOLO 48%), at about 10 frames/s. It is now the ball pick except from the corner. Fixed the runner so RF-DETR loads and merges with YOLO's players.</p></li>
       <li><time datetime="2026-12-23">23 Dec 2026</time><h3>Model picks marked; every model described</h3><p>The models we pick are highlighted in each model table, and a new section says what each model we tried is good at and its limits.</p></li>
       <li><time datetime="2026-12-23">23 Dec 2026</time><h3>Landings skip player touches</h3><p>A turn in the ball's path at a player's body is now a touch, not a landing. On clips A and C all 8 touches are skipped and all 3 floor bounces kept; the corner-clip call (frame 75, in) is unchanged.</p></li>
       <li><time datetime="2026-12-23">23 Dec 2026</time><h3>WASB's landings checked by eye</h3><p>On clip A, 2 of its 7 turn points are floor bounces; the other 5, including its 3 extras, are players touching the ball. The landing finder needs to tell them apart.</p></li>

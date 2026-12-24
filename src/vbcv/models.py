@@ -77,6 +77,16 @@ RFDETR_CLASSES = {"nano": "RFDETRNano", "small": "RFDETRSmall", "medium": "RFDET
                   "base": "RFDETRBase", "large": "RFDETRLarge"}
 
 
+def _rfdetr_coco_names() -> dict[int, str]:
+    """RF-DETR's COCO class names; their module moved in rfdetr 1.9."""
+    for mod in ("rfdetr.utilities.class_names", "rfdetr.assets.coco_classes", "rfdetr.util.coco_classes"):
+        try:
+            return __import__(mod, fromlist=["COCO_CLASSES"]).COCO_CLASSES
+        except (ImportError, AttributeError):
+            continue
+    raise ValueError("pass names={class_id: name} for this rfdetr version")
+
+
 @register("rfdetr", licence="Apache-2.0 (nano–large); check larger sizes", variants=", ".join(RFDETR_CLASSES))
 def _rfdetr(variant: str, conf: float = 0.5, names: dict[int, str] | None = None, **_: Any) -> Detector:
     import rfdetr
@@ -88,13 +98,10 @@ def _rfdetr(variant: str, conf: float = 0.5, names: dict[int, str] | None = None
         raise ValueError(f"rfdetr has no {cls_name}; this install offers {have}")
     model = model_cls()
     if names is None:
-        try:
-            from rfdetr.util.coco_classes import COCO_CLASSES as names  # type: ignore
-        except ImportError as e:
-            raise ValueError("pass names={class_id: name} for this rfdetr version") from e
+        names = _rfdetr_coco_names()
 
     def detect(image: np.ndarray):
-        dets = model.predict(image, threshold=conf)
+        dets = model.predict(np.ascontiguousarray(image[..., ::-1]), threshold=conf)  # RF-DETR wants RGB; frames are BGR
         dets.data["class_name"] = np.array([names[int(i)] for i in dets.class_id], dtype=object)
         return dets
 

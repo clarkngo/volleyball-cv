@@ -64,3 +64,33 @@ def test_compare_ranks_models_on_the_same_frames():
     assert worse["player_recall"] < 1.0 and worse["ball_recall"] == 0.0
     assert perfect["family"] == "replay" and worse["licence"] == "test only"
     assert isinstance(perfect["ms_per_frame"], float)
+
+
+def test_rfdetr_loader_sends_rgb_and_finds_class_names(monkeypatch):
+    """RF-DETR >= 1.9 moved its COCO names and wants RGB; frames from OpenCV are BGR."""
+    import sys
+    import types
+
+    from vbcv.models import load_detector
+
+    seen = {}
+
+    class FakeDets:
+        def __init__(self):
+            self.class_id = np.array([1, 37]); self.data = {}
+
+    class RFDETRNano:
+        def predict(self, image, threshold=0.5):
+            seen["pixel"] = tuple(image[0, 0]); seen["threshold"] = threshold
+            return FakeDets()
+
+    pkg = types.ModuleType("rfdetr"); pkg.RFDETRNano = RFDETRNano
+    names = types.ModuleType("rfdetr.utilities.class_names"); names.COCO_CLASSES = {1: "person", 37: "sports ball"}
+    for mod, obj in {"rfdetr": pkg, "rfdetr.utilities": types.ModuleType("rfdetr.utilities"),
+                     "rfdetr.utilities.class_names": names}.items():
+        monkeypatch.setitem(sys.modules, mod, obj)
+    detect = load_detector("rfdetr:nano", conf=0.3)
+    bgr = np.zeros((2, 2, 3), np.uint8); bgr[..., 0] = 255          # pure blue in OpenCV's BGR
+    dets = detect(bgr)
+    assert seen["pixel"] == (0, 0, 255) and seen["threshold"] == 0.3   # arrives as RGB blue
+    assert list(dets.data["class_name"]) == ["person", "sports ball"]

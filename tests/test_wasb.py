@@ -82,3 +82,19 @@ def test_runner_merges_point_balls_with_yolo_people():
                            data={"class_name": np.array(["person"])})
     both = merge(people, to_supervision(ball_point(50, 50, 0.8)))
     assert list(both.data["class_name"]) == ["person", "ball"] and len(both.data["on_floor"]) == 2
+
+
+def test_runner_merges_fields_with_several_values_per_box():
+    """RF-DETR adds "source_shape" (height, width per box); YOLO's people don't have it."""
+    sv = pytest.importorskip("supervision")
+    from vbcv.runner import merge
+
+    people = sv.Detections(xyxy=np.array([[0, 0, 10, 20.0]]), confidence=np.array([0.9]), class_id=np.array([0]),
+                           data={"class_name": np.array(["person"])})
+    ball = sv.Detections(xyxy=np.array([[40, 40, 50, 50.0], [60, 60, 70, 70.0]]), confidence=np.array([0.6, 0.3]),
+                         class_id=np.array([37, 37]), data={"class_name": np.array(["sports ball"] * 2),
+                                                            "source_shape": np.array([[720, 1280]] * 2)})
+    if hasattr(ball, "metadata"):
+        ball.metadata = {"source_image": "frame"}
+    both = merge(people, ball)
+    assert len(both) == 3 and both.data["source_shape"].shape == (3, 2)

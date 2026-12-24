@@ -159,13 +159,13 @@ The real-model loaders are written but **not yet run** in this repo; the stand-i
 
 | Need | Use | Faster |
 |---|---|---|
-| Ball (in/out, touches) | YOLO11-m at 1280 as `--ball-model` | YOLO26-m at 1280 |
+| Ball (in/out, touches) | RF-DETR-M as `--ball-model rfdetr:medium`; YOLO11-m at 1280 from a corner camera | WASB from a high camera |
 | Players, including the far team | YOLO26-m at 1280 | YOLO26-s at 1280 |
 | Feet and arms (foot faults, actions) | YOLO11-s pose at 1280, near players only | YOLO11-n pose at 1280 |
 
 Picture size matters more than model size: at 640 px every model misses most of the ball and many far players. Full tables and caveats are on the [progress page](https://clarkngo.github.io/volleyball-cv/#models).
 
-Against hand-labelled ball positions (4 TV sequences from the Volleyball Dataset, `bench/score_ball_labels.py`), the best YOLO model finds the ball in only 48% of frames, so the scores above, which come from agreement between models, are too high.
+Against hand-labelled ball positions (4 TV sequences from the Volleyball Dataset, `bench/score_ball_labels.py`), the best YOLO model finds the ball in only 48% of frames, so the scores above, which come from agreement between models, are too high. RF-DETR-M finds 75% (`--rfdetr nano,small,medium`), and on our clips its top-scoring ball is the right one in 69% of indoor frames against 57% for the best YOLO, at about 10 frames/s.
 
 `bench/run_wasb.py` scores the WASB ball tracker (a 3-frame heat-map network) on a Mac. From a high camera it finds the ball as often as the best YOLO at about 33 frames/s, 8× faster than YOLO11-m at 1280; from low or corner cameras it misses most of the ball.
 
@@ -217,4 +217,4 @@ Ordered from easiest to hardest. Rules 1 and 2 don't need the ball, so they can 
 - **Confidence values** are placeholders (farther from the line means surer) until we measure accuracy on real clips.
 - **Camera position decides which rules are possible.** From behind an end line, the far half of the court and the net area have coarse resolution (see the VB14 test). Net and centre-line rules need a side camera.
 - **Track ids swap** when players on opposite sides of the net overlap in the image. Team from jersey colour would make sides sturdier than positions.
-- **Tested models:** only Ultralytics YOLO11n on video so far. The RF-DETR and Hugging Face loaders are written but not yet run.
+- **Tested models:** Ultralytics YOLO11 and YOLO26, RF-DETR Nano to Medium, and WASB (see the model map). The Hugging Face loader is written but not yet run.
