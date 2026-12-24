@@ -26,6 +26,11 @@ any model ──► Detections ──► Court mapping ──► FrameState ─�
 
 The core needs only **numpy**. Supervision (MIT) and model libraries are optional installs. Ultralytics is AGPL-3.0, so it stays optional and the core stays permissive.
 
+
+## Rally comics
+
+[Rally comics](https://clarkngo.github.io/animation-styles/rally-comics/) turns ball flights from a `tracks.csv` into inked comic panels. Load your own file there.
+
 ## Try it
 
 ```bash
