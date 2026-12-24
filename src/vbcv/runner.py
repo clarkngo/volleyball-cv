@@ -145,12 +145,14 @@ def merge(a: Any, b: Any) -> Any:
         return b
     import supervision as sv
 
-    keys = set(a.data) | set(b.data)
-    for d in (a, b):
+    for d, other in ((a, b), (b, a)):
+        if getattr(d, "metadata", None):
+            d.metadata = {}  # per-model extras (RF-DETR's image size); supervision needs matching keys
         if d.tracker_id is None:
             d.tracker_id = np.full(len(d), -1)
-        for k in keys - set(d.data):  # e.g. point-only balls carry "on_floor", YOLO's people don't
-            d.data[k] = np.full(len(d), None, dtype=object)
+        for k in set(other.data) - set(d.data):  # e.g. point-only balls carry "on_floor", YOLO's people don't
+            shape = (len(d),) + np.shape(other.data[k])[1:]  # RF-DETR's "source_shape" has 2 numbers per box
+            d.data[k] = np.full(shape, None, dtype=object)
     return sv.Detections.merge([a, b])
 
 
